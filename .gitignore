@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.json
+*.tmp
+*.new
+.env
+.idea/
+.junie/
+.output.txt
