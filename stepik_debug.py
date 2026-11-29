@@ -551,10 +551,21 @@ def save_courses(courses, subscriptions, users=None, progresses=None):
 
     for course in courses:
         cid = course["id"]
-        owner_id = course.get("owner")
-        owner_name = ""
-        if owner_id and owner_id in users:
-            owner_name = users[owner_id].get("full_name", "")
+        
+        # Собираем имена авторов (инструкторов)
+        instructors = course.get("instructors", [])
+        author_names = []
+        for uid in instructors:
+            if uid in users:
+                author_names.append(users[uid].get("full_name", ""))
+        
+        # Если инструкторов нет, берем владельца
+        if not author_names:
+            owner_id = course.get("owner")
+            if owner_id and owner_id in users:
+                author_names.append(users[owner_id].get("full_name", ""))
+        
+        owner_name = ", ".join(filter(None, author_names))
 
         # Собираем данные о прогрессе
         course_progress = None
@@ -631,9 +642,13 @@ def main():
 
     print(f"\nLoaded course objects: {len(courses)}")
 
-    # Load owner names
-    owner_ids = list(set(c.get("owner") for c in courses if c.get("owner")))
-    users = get_users_details(token, owner_ids)
+    # Load owner and instructor names
+    owner_ids = set(c.get("owner") for c in courses if c.get("owner"))
+    for c in courses:
+        for inst in c.get("instructors", []):
+            owner_ids.add(inst)
+    
+    users = get_users_details(token, list(owner_ids))
 
     # Load progress details
     progress_ids = set()

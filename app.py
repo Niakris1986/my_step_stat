@@ -25,12 +25,17 @@ if not os.path.exists("static"):
 templates = Jinja2Templates(directory="templates")
 
 COURSES_FILE = Path("my_courses.json")
+NEW_COURSES_FILE = Path("my_courses.json.new")
 
 def load_courses():
-    if not COURSES_FILE.exists():
+    file_to_load = COURSES_FILE
+    if NEW_COURSES_FILE.exists():
+        file_to_load = NEW_COURSES_FILE
+    
+    if not file_to_load.exists():
         return []
     try:
-        with open(COURSES_FILE, "r", encoding="utf-8") as f:
+        with open(file_to_load, "r", encoding="utf-8") as f:
             data = f.read()
             if not data:
                 return []
@@ -100,7 +105,7 @@ async def index(
                     return False # Все слова запроса должны иметь совпадение по началу какого-либо слова в тексте
             return True
 
-        filtered = [c for c in filtered if matches_query(c.get("title")) or matches_query(c.get("summary"))]
+        filtered = [c for c in filtered if matches_query(c.get("title")) or matches_query(c.get("summary")) or matches_query(c.get("owner_name"))]
 
     if b_is_paid is not None:
         filtered = [c for c in filtered if c.get("course_data", {}).get("is_paid") == b_is_paid]
