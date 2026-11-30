@@ -21,7 +21,6 @@ app = FastAPI(title="My Stepik Courses")
 if not os.path.exists("static"):
     os.makedirs("static")
 
-# app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
 
@@ -44,6 +43,9 @@ templates.env.filters["money"] = format_money
 COURSES_FILE = Path("my_courses.json")
 NEW_COURSES_FILE = Path("my_courses.json.new")
 
+INDEX_TEMPLATE = "index.html"
+
+
 def load_courses():
     file_to_load = COURSES_FILE
     if NEW_COURSES_FILE.exists():
@@ -61,6 +63,7 @@ def load_courses():
         logger.error(f"Error loading courses: {e}", exc_info=True)
         return []
 
+
 def get_nested_value(obj: Any, path: str) -> Any:
     """Безопасное получение значения из вложенного словаря по пути 'key1.key2'"""
     parts = path.split('.')
@@ -72,10 +75,11 @@ def get_nested_value(obj: Any, path: str) -> Any:
             return None
     return val
 
+
 @app.get("/", response_class=HTMLResponse)
 async def index(
     request: Request,
-    sort: str = "created", # По умолчанию как на stepstat
+    sort: str = "created",
     order: str = "desc",
     is_paid: Optional[str] = None,
     is_archived: Optional[str] = None,
@@ -88,7 +92,6 @@ async def index(
     all_courses = load_courses()
     filtered = all_courses
 
-    # Преобразование строковых параметров в булевы
     def to_bool(val):
         if not val: return None
         v = str(val).lower()
@@ -112,8 +115,6 @@ async def index(
                 return False
             text_lower = text.lower()
             text_words = text_lower.split()
-            # Для каждого слова из поискового запроса проверяем,
-            # есть ли в тексте слово, которое начинается с этого запроса
             for qw in q_words:
                 match_found = False
                 for tw in text_words:
@@ -121,7 +122,7 @@ async def index(
                         match_found = True
                         break
                 if not match_found:
-                    return False # Все слова запроса должны иметь совпадение по началу какого-либо слова в тексте
+                    return False
             return True
 
         filtered = [c for c in filtered if matches_query(c.get("title")) or matches_query(c.get("summary")) or matches_query(c.get("owner_name"))]
@@ -147,11 +148,25 @@ async def index(
     # Статистика покупок по всем курсам (не по отфильтрованным)
     purchased_all = [c for c in all_courses if c.get("is_purchased")]
 
+    def _to_float(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+
+    # "Без промокода" = сумма текущих прайс-цен купленных курсов.
+    full_price_total = round(sum(
+        _to_float(c.get("price")) for c in purchased_all
+    ), 2)
+    paid_total = round(sum(
+        c.get("purchase_amount") or 0 for c in purchased_all
+    ), 2)
+
     purchase_stats = {
         "count": len(purchased_all),
-        "total_amount": round(sum(
-            c.get("purchase_amount") or 0 for c in purchased_all
-        ), 2),
+        "total_amount": paid_total,
+        "full_price_amount": full_price_total,
+        "saved_amount": round(full_price_total - paid_total, 2),
         "with_promo": sum(
             1 for c in purchased_all if c.get("purchase_promo_code")
         ),
@@ -175,9 +190,6 @@ async def index(
     def sort_key(item):
         val = get_nested_value(item, key_path)
         if val is None:
-            # Для числовых полей возвращаем 0, для строк ""
-            # Прогресс и готовность (readiness) - числа
-            # Количество студентов (learners_count) - число
             if any(x in key_path for x in ['learners_count', 'score', 'percent', 'readiness', 'purchase_amount']):
                 return 0
             return ""
@@ -185,12 +197,11 @@ async def index(
 
     filtered.sort(key=sort_key, reverse=(order == "desc"))
 
-    # Сбор уникальных языков для фильтра
     languages = sorted(list(set(c.get("course_data", {}).get("language") for c in all_courses if c.get("course_data", {}).get("language"))))
 
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name=INDEX_TEMPLATE,
         context={
             "courses": filtered,
             "total": len(all_courses),
@@ -211,9 +222,9 @@ async def index(
         }
     )
 
+
 @app.get("/sync")
 async def sync_courses(background_tasks: BackgroundTasks):
-    # Запускаем синхронизацию в фоне, так как она долгая
     def run_sync():
         logger.info("Starting sync...")
         try:
@@ -224,6 +235,7 @@ async def sync_courses(background_tasks: BackgroundTasks):
 
     background_tasks.add_task(run_sync)
     return RedirectResponse(url="/?message=Sync+started+in+background")
+
 
 if __name__ == "__main__":
     import uvicorn

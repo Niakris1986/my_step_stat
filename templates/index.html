@@ -45,7 +45,12 @@
                     <div class="font-bold uppercase tracking-wider text-[10px] text-purple-700">Покупки</div>
                     <div class="flex justify-between"><span>Курсов куплено:</span><span class="font-bold">{{ purchase_stats.count }}</span></div>
                     <div class="flex justify-between"><span>Потрачено:</span><span class="font-bold">{{ purchase_stats.total_amount|money }} ₽</span></div>
+                    <div class="flex justify-between"><span>Без промокода:</span><span class="font-bold">{{ purchase_stats.full_price_amount|money }} ₽</span></div>
+                    <div class="flex justify-between text-green-700"><span>Экономия:</span><span class="font-bold">{{ purchase_stats.saved_amount|money }} ₽</span></div>
                     <div class="flex justify-between"><span>С промокодом:</span><span class="font-bold">{{ purchase_stats.with_promo }}</span></div>
+                    <div class="mt-1 pt-1 border-t border-purple-100 text-[10px] text-purple-500 leading-tight">
+                        «Без промокода» — по текущим ценам курсов
+                    </div>
                 </div>
                 {% endif %}
 
