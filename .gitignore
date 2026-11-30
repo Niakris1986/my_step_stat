@@ -7,3 +7,20 @@ __pycache__/
 .idea/
 .junie/
 .output.txt
+
+# Logs and ad-hoc output
+*.log
+*.txt
+*.bak
+
+# Local scratch / debug scripts
+patch_*.py
+test_*.py
+verify_*.py
+diff_app.py
+check_*.py
+inspect_*.py
+reproduce_*.py
+
+# Downloaded personal data
+купленные_курсы_Stepik/

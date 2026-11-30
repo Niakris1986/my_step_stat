@@ -33,6 +33,7 @@ TOKEN_FILE = Path("stepik_token.json")
 SUBSCRIPTIONS_FILE = Path("my_subscriptions.json")
 OUTPUT_FILE = Path("my_courses.json")
 MISSING_FILE = Path("missing_courses.json")
+PAYMENTS_FILE = Path("my_payments.json")
 
 MAX_WORKERS = 8
 BATCH_SIZE = 50
@@ -397,6 +398,102 @@ def get_all_subscriptions(token, user_id):
 
 
 # ------------------------------------------------------------
+# COURSE PAYMENTS (real purchases)
+# ------------------------------------------------------------
+def get_payments_page(token, user_id, page):
+    data = api_get(
+        token,
+        "course-payments",
+        {"user": user_id, "page": page}
+    )
+
+    payments = data.get("course-payments", [])
+
+    for item in payments:
+        if item.get("user") != user_id:
+            raise RuntimeError(
+                f"Unexpected payment owner: {item.get('user')}"
+            )
+
+    return payments, data["meta"]["has_next"]
+
+
+def download_all_payments(token, user_id):
+    payments = []
+    page = 1
+
+    while True:
+        items, has_next = get_payments_page(token, user_id, page)
+
+        payments.extend(items)
+
+        print(f"Payments page {page}: {len(items)} records")
+
+        if not has_next:
+            break
+
+        page += 1
+
+    save_json(PAYMENTS_FILE, {
+        "user_id": user_id,
+        "fetched_at": time.time(),
+        "payments": payments
+    })
+
+    print(f"Saved {len(payments)} payments to {PAYMENTS_FILE}")
+    return payments
+
+
+def get_all_payments(token, user_id):
+    if USE_SUBSCRIPTIONS_CACHE and PAYMENTS_FILE.exists():
+        cached = load_json(PAYMENTS_FILE)
+
+        if (
+            cached
+            and isinstance(cached, dict)
+            and cached.get("user_id") == user_id
+        ):
+            payments = cached.get("payments", [])
+            print(f"Loaded {len(payments)} payments from cache")
+            return payments
+
+        print("Payments cache invalid or user mismatch; refreshing")
+
+    return download_all_payments(token, user_id)
+
+
+def build_purchases(payments):
+    """Return {course_id: payment_info} for successful purchases.
+
+    If a course has several successful payments, keep the most recent one.
+    """
+    purchases = {}
+
+    for item in payments:
+        if item.get("status") != "success":
+            continue
+
+        cid = item.get("course")
+        if not cid:
+            continue
+
+        existing = purchases.get(cid)
+        if existing is None or (
+            item.get("payment_date") or ""
+        ) > (existing.get("payment_date") or ""):
+            purchases[cid] = item
+
+    return purchases
+
+
+def parse_amount(value):
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------
 # COURSE DETAILS
 # ------------------------------------------------------------
 def get_courses_batch(token, course_ids):
@@ -539,10 +636,12 @@ def get_progresses_details(token, progress_ids):
 # ------------------------------------------------------------
 # RESULT
 # ------------------------------------------------------------
-def save_courses(courses, subscriptions, users=None, progresses=None):
+def save_courses(courses, subscriptions, users=None, progresses=None,
+                 purchases=None):
     subscription_map = {}
     users = users or {}
     progresses = progresses or {}
+    purchases = purchases or {}
 
     for item in subscriptions:
         subscription_map.setdefault(item["course"], []).append(item)
@@ -594,6 +693,27 @@ def save_courses(courses, subscriptions, users=None, progresses=None):
                 "is_passed": prog.get("is_passed", False)
             }
 
+        # Платный ли курс и куплен ли он
+        is_paid = course.get("is_paid", False)
+        price = course.get("price")
+        currency = course.get("currency_code", "RUB")
+        
+        # Покупка определяется ТОЛЬКО по успешному платежу (course-payments).
+        # Наличие подписки/записи на платный курс НЕ означает покупку:
+        # на Stepik платные курсы доступны для просмотра без оплаты.
+        payment = purchases.get(cid)
+
+        is_purchased = payment is not None
+
+        purchase_amount = None
+        purchase_promo = None
+        purchase_date = None
+
+        if payment:
+            purchase_amount = parse_amount(payment.get("amount"))
+            purchase_promo = payment.get("promo_code") or None
+            purchase_date = payment.get("payment_date")
+
         result.append({
             "id": cid,
             "title": course.get("title", ""),
@@ -601,6 +721,13 @@ def save_courses(courses, subscriptions, users=None, progresses=None):
             "owner_id": owner_id,
             "owner_name": owner_name,
             "url": f"https://stepik.org/course/{cid}",
+            "is_paid": is_paid,
+            "price": price,
+            "currency": currency,
+            "is_purchased": is_purchased,
+            "purchase_amount": purchase_amount,
+            "purchase_promo_code": purchase_promo,
+            "purchase_date": purchase_date,
             "subscriptions": subs,
             "progress": course_progress,
             "course_data": course
@@ -625,9 +752,26 @@ def main():
 
     subscriptions = get_all_subscriptions(token, user["id"])
 
+    print("\nLoading course payments...")
+
+    payments = get_all_payments(token, user["id"])
+    purchases = build_purchases(payments)
+
+    print(f"Successful purchases: {len(purchases)}")
+
     course_ids = list(dict.fromkeys(
         item["course"] for item in subscriptions
     ))
+
+    # Купленные курсы могут отсутствовать в подписках — добавляем их,
+    # чтобы они не пропадали из статистики.
+    missing_purchases = sorted(set(purchases) - set(course_ids))
+    if missing_purchases:
+        print(
+            f"Purchased courses without subscription: "
+            f"{len(missing_purchases)}"
+        )
+        course_ids.extend(missing_purchases)
 
     print(f"\nTotal subscriptions: {len(subscriptions)}")
     print(f"Unique course IDs: {len(course_ids)}")
@@ -666,7 +810,7 @@ def main():
     progresses = get_progresses_details(token, list(progress_ids))
     print(f"Loaded {len(progresses)} progress objects")
 
-    result = save_courses(courses, subscriptions, users, progresses)
+    result = save_courses(courses, subscriptions, users, progresses, purchases)
 
     print("\nFirst 20 courses:")
 

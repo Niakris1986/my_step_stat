@@ -24,6 +24,23 @@ if not os.path.exists("static"):
 # app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
+
+def format_money(value):
+    """Форматирует число: 3078.0 -> '3 078', 450.5 -> '450,50'."""
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return value
+
+    if num == int(num):
+        s = f"{int(num):,}".replace(",", " ")
+    else:
+        s = f"{num:,.2f}".replace(",", " ").replace(".", ",")
+    return s
+
+
+templates.env.filters["money"] = format_money
+
 COURSES_FILE = Path("my_courses.json")
 NEW_COURSES_FILE = Path("my_courses.json.new")
 
@@ -31,7 +48,7 @@ def load_courses():
     file_to_load = COURSES_FILE
     if NEW_COURSES_FILE.exists():
         file_to_load = NEW_COURSES_FILE
-    
+
     if not file_to_load.exists():
         return []
     try:
@@ -63,6 +80,7 @@ async def index(
     is_paid: Optional[str] = None,
     is_archived: Optional[str] = None,
     is_favorite: Optional[str] = None,
+    is_purchased: Optional[str] = None,
     language: Optional[str] = None,
     with_certificate: Optional[str] = None,
     q: Optional[str] = None
@@ -81,19 +99,20 @@ async def index(
     b_is_paid = to_bool(is_paid)
     b_is_archived = to_bool(is_archived)
     b_is_favorite = to_bool(is_favorite)
+    b_is_purchased = to_bool(is_purchased)
     b_with_certificate = to_bool(with_certificate)
 
     # 1. Фильтрация
     if q:
         q_lower = q.lower()
         q_words = q_lower.split()
-        
+
         def matches_query(text):
             if not text:
                 return False
             text_lower = text.lower()
             text_words = text_lower.split()
-            # Для каждого слова из поискового запроса проверяем, 
+            # Для каждого слова из поискового запроса проверяем,
             # есть ли в тексте слово, которое начинается с этого запроса
             for qw in q_words:
                 match_found = False
@@ -109,18 +128,34 @@ async def index(
 
     if b_is_paid is not None:
         filtered = [c for c in filtered if c.get("course_data", {}).get("is_paid") == b_is_paid]
-    
+
     if b_is_archived is not None:
         filtered = [c for c in filtered if c.get("course_data", {}).get("is_archived") == b_is_archived]
 
     if b_is_favorite is not None:
         filtered = [c for c in filtered if c.get("course_data", {}).get("is_favorite") == b_is_favorite]
 
+    if b_is_purchased is not None:
+        filtered = [c for c in filtered if c.get("is_purchased") == b_is_purchased]
+
     if b_with_certificate is not None:
         filtered = [c for c in filtered if c.get("course_data", {}).get("with_certificate") == b_with_certificate]
 
     if language:
         filtered = [c for c in filtered if c.get("course_data", {}).get("language") == language]
+
+    # Статистика покупок по всем курсам (не по отфильтрованным)
+    purchased_all = [c for c in all_courses if c.get("is_purchased")]
+
+    purchase_stats = {
+        "count": len(purchased_all),
+        "total_amount": round(sum(
+            c.get("purchase_amount") or 0 for c in purchased_all
+        ), 2),
+        "with_promo": sum(
+            1 for c in purchased_all if c.get("purchase_promo_code")
+        ),
+    }
 
     # 2. Сортировка
     sort_map = {
@@ -130,18 +165,20 @@ async def index(
         "learners": "course_data.learners_count",
         "title": "title",
         "score": "course_data.readiness",
-        "progress": "progress.percent"
+        "progress": "progress.percent",
+        "purchase_amount": "purchase_amount",
+        "purchase_date": "purchase_date",
     }
 
     key_path = sort_map.get(sort, "course_data.create_date")
-    
+
     def sort_key(item):
         val = get_nested_value(item, key_path)
         if val is None:
             # Для числовых полей возвращаем 0, для строк ""
             # Прогресс и готовность (readiness) - числа
             # Количество студентов (learners_count) - число
-            if any(x in key_path for x in ['learners_count', 'score', 'percent', 'readiness']):
+            if any(x in key_path for x in ['learners_count', 'score', 'percent', 'readiness', 'purchase_amount']):
                 return 0
             return ""
         return val
@@ -159,12 +196,14 @@ async def index(
             "total": len(all_courses),
             "found": len(filtered),
             "languages": languages,
+            "purchase_stats": purchase_stats,
             "params": {
                 "sort": sort,
                 "order": order,
                 "is_paid": b_is_paid,
                 "is_archived": b_is_archived,
                 "is_favorite": b_is_favorite,
+                "is_purchased": b_is_purchased,
                 "language": language,
                 "with_certificate": b_with_certificate,
                 "q": q
