@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 COURSES_FILE = Path("my_courses.json")
 NEW_COURSES_FILE = Path("my_courses.json.new")
 
-INDEX_TEMPLATE = "index.html"
+INDEX_TEMPLATE = "index.html.bak"
 DEFAULT_SORT = "created"
 DEFAULT_ORDER = "desc"
 
@@ -154,6 +154,7 @@ def apply_filters(
     is_purchased: Optional[bool],
     with_certificate: Optional[bool],
     language: Optional[str],
+    unbought_paid: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -179,6 +180,14 @@ def apply_filters(
     # Флаг покупки лежит в корне записи курса.
     if is_purchased is not None:
         filtered = [c for c in filtered if c.get("is_purchased") == is_purchased]
+
+    # Комбинированный фильтр: платные И не купленные курсы.
+    if unbought_paid:
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("is_paid") is True
+            and not c.get("is_purchased")
+        ]
 
     if language:
         filtered = [
@@ -251,6 +260,7 @@ async def index(
     is_purchased: Optional[str] = None,
     language: Optional[str] = None,
     with_certificate: Optional[str] = None,
+    unbought_paid: Optional[str] = None,
     q: Optional[str] = None,
 ):
     all_courses = load_courses()
@@ -260,6 +270,7 @@ async def index(
     b_is_favorite = to_bool(is_favorite)
     b_is_purchased = to_bool(is_purchased)
     b_with_certificate = to_bool(with_certificate)
+    b_unbought_paid = to_bool(unbought_paid)
 
     filtered = apply_filters(
         all_courses,
@@ -270,6 +281,7 @@ async def index(
         is_purchased=b_is_purchased,
         with_certificate=b_with_certificate,
         language=language,
+        unbought_paid=b_unbought_paid,
     )
 
     purchase_stats = build_purchase_stats(all_courses)
@@ -300,6 +312,7 @@ async def index(
                 "is_purchased": b_is_purchased,
                 "language": language,
                 "with_certificate": b_with_certificate,
+                "unbought_paid": b_unbought_paid,
                 "q": q,
             },
         },
