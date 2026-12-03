@@ -7,6 +7,7 @@
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -22,10 +23,13 @@ import stepik_debug
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Канонический файл с курсами. Именно в него пишет stepik_debug.save_json().
 COURSES_FILE = Path("my_courses.json")
-NEW_COURSES_FILE = Path("my_courses.json.new")
+# Резервный файл, который save_json() использует только если не удалось
+# записать основной. Читаем его лишь как fallback — с предупреждением в лог.
+FALLBACK_COURSES_FILE = Path("my_courses.json.new")
 
-INDEX_TEMPLATE = "index.html.bak"
+INDEX_TEMPLATE = "index.html"
 DEFAULT_SORT = "created"
 DEFAULT_ORDER = "desc"
 
@@ -65,6 +69,21 @@ app = FastAPI(title="My Stepik Courses")
 templates = Jinja2Templates(directory="templates")
 
 
+@app.middleware("http")
+async def add_no_store_header(request: Request, call_next):
+    """Запрещает браузеру кэшировать HTML-страницы.
+
+    Данные курсов меняются после синхронизации, а шаблон/фильтры — после
+    правок, поэтому отдаём страницу с no-store, чтобы браузер не показывал
+    устаревшую версию (и не требовал ручного Ctrl+F5).
+    """
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 def format_money(value: Any) -> Any:
     """Форматирует число: 3078.0 -> '3 078', 450.5 -> '450,50'."""
     try:
@@ -81,21 +100,115 @@ templates.env.filters["money"] = format_money
 
 
 # ------------------------------------------------------------
-# DATA LOADING
+# DATA LOADING (с in-memory кэшем)
 # ------------------------------------------------------------
-def load_courses() -> list:
-    """Загружает список курсов из основного или альтернативного файла."""
-    file_to_load = NEW_COURSES_FILE if NEW_COURSES_FILE.exists() else COURSES_FILE
+# Файл курсов весит ~65 МБ, а его чтение + json.loads занимает ~0.7 с.
+# Парсить его заново на каждый запрос (клик по фильтру, поиск, сортировка)
+# слишком дорого, поэтому держим распарсенный список в памяти и
+# перечитываем только когда файл на диске изменился.
+_courses_cache: Optional[list] = None
+_courses_cache_sig: Optional[tuple] = None
+_courses_cache_lock = threading.Lock()
 
-    if not file_to_load.exists():
-        return []
 
+def invalidate_courses_cache() -> None:
+    """Сбрасывает in-memory кэш курсов.
+
+    Вызывается явно после успешной синхронизации, а также как страховка
+    при внешних изменениях файла (кэш и так инвалидируется по сигнатуре).
+    """
+    global _courses_cache, _courses_cache_sig
+    with _courses_cache_lock:
+        _courses_cache = None
+        _courses_cache_sig = None
+
+
+def _file_signature(path: Path) -> Optional[tuple]:
+    """Возвращает сигнатуру файла (mtime_ns, size) или None, если файла нет."""
     try:
-        data = file_to_load.read_text(encoding="utf-8")
-        return json.loads(data) if data else []
-    except Exception as e:
-        logger.error("Error loading courses: %s", e, exc_info=True)
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _read_courses_file(path: Path) -> list:
+    """Читает и парсит JSON-файл с курсами."""
+    data = path.read_text(encoding="utf-8")
+    parsed = json.loads(data) if data else []
+    return parsed if isinstance(parsed, list) else []
+
+
+def _pick_courses_source() -> Path:
+    """Выбирает актуальный файл-источник: основной, иначе резервный."""
+    if COURSES_FILE.exists():
+        return COURSES_FILE
+    return FALLBACK_COURSES_FILE
+
+
+def load_courses() -> list:
+    """Загружает список курсов, используя кэш в памяти.
+
+    Кэш инвалидируется автоматически, когда меняется файл на диске
+    (mtime или размер) — например, после синхронизации. Благодаря этому
+    повторные запросы с фильтрами не перечитывают 65 МБ JSON.
+    """
+    global _courses_cache, _courses_cache_sig
+
+    source = _pick_courses_source()
+
+    if not source.exists():
         return []
+
+    sig = _file_signature(source)
+    if sig is None:
+        return []
+
+    # Быстрый путь: файл не менялся — отдаём из памяти.
+    if _courses_cache is not None and _courses_cache_sig == sig:
+        return _courses_cache
+
+    # Медленный путь: читаем и парсим под блокировкой, чтобы параллельные
+    # запросы не парсили файл одновременно.
+    with _courses_cache_lock:
+        # Повторная проверка после захвата блокировки (двойная проверка).
+        sig = _file_signature(source)
+        if _courses_cache is not None and _courses_cache_sig == sig:
+            return _courses_cache
+
+        if source is FALLBACK_COURSES_FILE:
+            logger.warning(
+                "Using fallback courses file %s "
+                "(primary %s missing)",
+                FALLBACK_COURSES_FILE,
+                COURSES_FILE,
+            )
+
+        try:
+            _courses_cache = _read_courses_file(source)
+            _courses_cache_sig = sig
+            logger.info("Loaded %d courses from %s", len(_courses_cache), source)
+        except Exception as e:
+            logger.error("Error loading %s: %s", source, e, exc_info=True)
+            # Если основной файл не читается — пробуем резервный.
+            if source is COURSES_FILE and FALLBACK_COURSES_FILE.exists():
+                try:
+                    _courses_cache = _read_courses_file(FALLBACK_COURSES_FILE)
+                    _courses_cache_sig = _file_signature(FALLBACK_COURSES_FILE)
+                    logger.warning(
+                        "Loaded courses from fallback file %s",
+                        FALLBACK_COURSES_FILE,
+                    )
+                except Exception as e2:
+                    logger.error(
+                        "Error loading %s: %s", FALLBACK_COURSES_FILE, e2,
+                        exc_info=True,
+                    )
+                    return _courses_cache or []
+            else:
+                return _courses_cache or []
+
+        return _courses_cache or []
 
 
 def get_nested_value(obj: Any, path: str) -> Any:
@@ -327,7 +440,10 @@ async def sync_courses(background_tasks: BackgroundTasks):
         logger.info("Starting sync...")
         try:
             stepik_debug.main()
-            logger.info("Sync completed successfully")
+            # Гарантированно сбрасываем кэш сразу после успешной
+            # синхронизации, не полагаясь только на сигнатуру файла.
+            invalidate_courses_cache()
+            logger.info("Sync completed, course cache invalidated")
         except Exception as e:
             logger.error("Sync failed: %s", e)
 
