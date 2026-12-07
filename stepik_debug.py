@@ -1,5 +1,7 @@
 
 import os
+import sys
+import io
 import json
 import time
 import secrets
@@ -16,6 +18,56 @@ from urllib3.util.retry import Retry
 from dotenv import load_dotenv
 
 load_dotenv()
+
+
+# ------------------------------------------------------------
+# CONSOLE ENCODING
+# ------------------------------------------------------------
+def _make_console_utf8_safe() -> None:
+    """Не даёт print() упасть на символах вне кодировки консоли.
+
+    На Windows stdout при запуске из другого процесса (например, из
+    FastAPI-сервера) часто открыт в cp1251. Названия курсов Stepik
+    содержат эмодзи (например, 🐍), и print(эмодзи) роняет весь
+    sync с UnicodeEncodeError. Переключаем поток в utf-8 с заменой
+    непечатаемых символов вместо исключения.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding in ("utf8", "utf8mb4"):
+            continue
+
+        # Попытка №1: перенастроить сам поток (обычный запуск скрипта).
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+            if (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8":
+                if stream is sys.stdout or stream is sys.stderr:
+                    continue
+        except (ValueError, OSError):
+            pass
+
+        # Попытка №2: поток обёрнут другим инструментом (uvicorn, pytest),
+        # reconfigure() ему не указ — подменяем поток своей текстовой
+        # обёрткой поверх бинарного буфера.
+        buffer = getattr(stream, "buffer", None)
+        if buffer is None:
+            continue
+
+        wrapper = io.TextIOWrapper(
+            buffer, encoding="utf-8", errors="replace",
+            line_buffering=True, write_through=True,
+        )
+        if stream is sys.stdout:
+            sys.stdout = wrapper
+        elif stream is sys.stderr:
+            sys.stderr = wrapper
+
+
+_make_console_utf8_safe()
 
 
 # ------------------------------------------------------------
@@ -82,19 +134,18 @@ def api_get(token, endpoint, params=None):
 
 
 def save_json(filename, data):
+    # Пишем СРАЗУ в целевой файл (перезаписываем содержимое), а не через
+    # временный + rename. На этой машине rename/replace/unlink целевого
+    # файла падает с WinError 5/32, даже когда файл никто не держит
+    # (антивирус/SysMain/отложенное сканирование). Перезапись
+    # содержимого по тому же пути работает всегда.
     content = json.dumps(data, ensure_ascii=False, indent=2)
-    # Используем временный файл для атомарной записи
-    temp_file = filename.with_suffix(".tmp")
     try:
-        with open(temp_file, "w", encoding="utf-8") as f:
+        with open(filename, "w", encoding="utf-8") as f:
             f.write(content)
-        # Переименование в Windows может потребовать удаления целевого файла
-        if filename.exists():
-            filename.unlink()
-        temp_file.rename(filename)
     except Exception as e:
         print(f"Error saving {filename}: {e}")
-        # Если не вышло, пробуем записать в новый файл
+        # Если файл занят на запись — пробуем записать в новый файл
         alt_name = filename.with_name(filename.name + ".new")
         with open(alt_name, "w", encoding="utf-8") as f:
             f.write(content)
@@ -107,12 +158,12 @@ def load_json(filename):
             return json.loads(filename.read_text(encoding="utf-8"))
     except Exception as e:
         print(f"Error loading {filename}: {e}")
-    
+
     alt_name = filename.with_name(filename.name + ".new")
     if alt_name.exists():
         print(f"Loading from alternative path: {alt_name}")
         return json.loads(alt_name.read_text(encoding="utf-8"))
-    
+
     return None
 
 
@@ -252,7 +303,7 @@ def get_current_user(token):
 # ------------------------------------------------------------
 def get_subscriptions_page(token, user_id, page):
     try:
-        # Для получения progress_id в подписках иногда нужно явно указывать поля 
+        # Для получения progress_id в подписках иногда нужно явно указывать поля
         # или использовать эндпоинт, который их возвращает.
         # Обычно Stepik API возвращает progress в course-subscriptions, если авторизован.
         data = api_get(
@@ -369,7 +420,7 @@ def get_all_subscriptions(token, user_id):
             subscriptions = cached["subscriptions"]
 
             has_progress_data = any(item.get("progress") for item in subscriptions)
-            
+
             if has_progress_data and all(
                 item.get("user") == user_id
                 for item in subscriptions
@@ -650,20 +701,21 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
 
     for course in courses:
         cid = course["id"]
-        
+
+        owner_id = course.get("owner")
+
         # Собираем имена авторов (инструкторов)
         instructors = course.get("instructors", [])
         author_names = []
         for uid in instructors:
             if uid in users:
                 author_names.append(users[uid].get("full_name", ""))
-        
+
         # Если инструкторов нет, берем владельца
         if not author_names:
-            owner_id = course.get("owner")
             if owner_id and owner_id in users:
                 author_names.append(users[owner_id].get("full_name", ""))
-        
+
         owner_name = ", ".join(filter(None, author_names))
 
         # Собираем данные о прогрессе
@@ -673,10 +725,10 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
         subs = subscription_map.get(cid, [])
         if subs:
             pid = subs[0].get("progress")
-        
+
         if not pid:
             pid = course.get("progress")
-        
+
         if pid and pid in progresses:
             prog = progresses[pid]
             cost = prog.get("cost", 0)
@@ -684,7 +736,7 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
             percent = 0
             if cost > 0:
                 percent = round((score / cost) * 100, 2)
-            
+
             course_progress = {
                 "id": pid,
                 "score": score,
@@ -697,7 +749,7 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
         is_paid = course.get("is_paid", False)
         price = course.get("price")
         currency = course.get("currency_code", "RUB")
-        
+
         # Покупка определяется ТОЛЬКО по успешному платежу (course-payments).
         # Наличие подписки/записи на платный курс НЕ означает покупку:
         # на Stepik платные курсы доступны для просмотра без оплаты.
@@ -791,7 +843,7 @@ def main():
     for c in courses:
         for inst in c.get("instructors", []):
             owner_ids.add(inst)
-    
+
     users = get_users_details(token, list(owner_ids))
 
     # Load progress details
@@ -804,9 +856,9 @@ def main():
         pid = course.get("progress")
         if pid:
             progress_ids.add(pid)
-    
+
     print(f"Collected {len(progress_ids)} progress IDs")
-    
+
     progresses = get_progresses_details(token, list(progress_ids))
     print(f"Loaded {len(progresses)} progress objects")
 
