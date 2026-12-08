@@ -432,9 +432,39 @@ async def index(
     )
 
 
+# Флаг "синхронизация уже идёт". Не даёт двойному клику по кнопке
+# запустить второй параллельный шаг stepik_debug.main(): два прогона
+# одновременно перезаписывают my_courses.json / my_subscriptions.json /
+# my_payments.json / stepik_token.json и могут испортить данные.
+_sync_lock = threading.Lock()
+_sync_running = False
+
+
+def _try_acquire_sync() -> bool:
+    """Пытается занять флаг синхронизации. True — если удалось."""
+    global _sync_running
+    with _sync_lock:
+        if _sync_running:
+            return False
+        _sync_running = True
+        return True
+
+
+def _release_sync() -> None:
+    global _sync_running
+    with _sync_lock:
+        _sync_running = False
+
+
 @app.get("/sync")
 async def sync_courses(background_tasks: BackgroundTasks):
     """Запускает синхронизацию данных Stepik в фоне."""
+
+    # Флаг занимается синхронно, в момент запроса: если синхронизация
+    # уже идёт, второй запуск не планируем вовсе.
+    if not _try_acquire_sync():
+        logger.info("Sync already running, request ignored")
+        return RedirectResponse(url="/?message=Sync+already+running")
 
     def run_sync() -> None:
         logger.info("Starting sync...")
@@ -446,6 +476,10 @@ async def sync_courses(background_tasks: BackgroundTasks):
             logger.info("Sync completed, course cache invalidated")
         except Exception as e:
             logger.error("Sync failed: %s", e)
+        finally:
+            # Флаг снимаем всегда — и при ошибке, и при успехе,
+            # иначе после одного сбоя синхронизация «залипнет».
+            _release_sync()
 
     background_tasks.add_task(run_sync)
     return RedirectResponse(url="/?message=Sync+started+in+background")

@@ -93,6 +93,10 @@ PAGE_GROUP_SIZE = 32
 REQUEST_TIMEOUT = 60
 
 USE_SUBSCRIPTIONS_CACHE = True
+# Сколько секунд считать кэш платежей актуальным. Платежи качаются
+# при каждой синхронизации, если кэш старше этого TTL. 0 = всегда
+# перекачивать (всегда свежие покупки).
+PAYMENTS_CACHE_TTL = 0
 
 local = threading.local()
 
@@ -496,6 +500,10 @@ def download_all_payments(token, user_id):
 
 
 def get_all_payments(token, user_id):
+    # Платежи меняются в любой момент (покупка), поэтому кэш платежей
+    # ограничен по времени: если он старше PAYMENTS_CACHE_TTL, файл
+    # перекачивается заново. Иначе новый купленный курс не получит
+    # отметку is_purchased до истечения кэша.
     if USE_SUBSCRIPTIONS_CACHE and PAYMENTS_FILE.exists():
         cached = load_json(PAYMENTS_FILE)
 
@@ -504,11 +512,22 @@ def get_all_payments(token, user_id):
             and isinstance(cached, dict)
             and cached.get("user_id") == user_id
         ):
-            payments = cached.get("payments", [])
-            print(f"Loaded {len(payments)} payments from cache")
-            return payments
+            fetched_at = float(cached.get("fetched_at") or 0)
+            age = time.time() - fetched_at
 
-        print("Payments cache invalid or user mismatch; refreshing")
+            if age < PAYMENTS_CACHE_TTL:
+                payments = cached.get("payments", [])
+                print(
+                    f"Loaded {len(payments)} payments from cache "
+                    f"(age {int(age)}s)"
+                )
+                return payments
+
+            print(
+                f"Payments cache is stale (age {int(age)}s); refreshing"
+            )
+        else:
+            print("Payments cache invalid or user mismatch; refreshing")
 
     return download_all_payments(token, user_id)
 
