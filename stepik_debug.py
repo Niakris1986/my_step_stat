@@ -654,6 +654,7 @@ def get_users_details(token, user_ids):
                     users[user["id"]] = user
             except Exception as e:
                 print(f"Failed user batch: {e}")
+                raise
 
             if i % 10 == 0 or i == total:
                 print(f"User batches: {i}/{total}, loaded {len(users)} users")
@@ -694,6 +695,7 @@ def get_progresses_details(token, progress_ids):
                     progresses[prog["id"]] = prog
             except Exception as e:
                 print(f"Failed progress batch: {e}")
+                raise
 
             if i % 10 == 0 or i == total:
                 print(
