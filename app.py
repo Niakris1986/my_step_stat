@@ -48,7 +48,11 @@ SORT_MAP = {
     "progress": "progress.percent",
     "purchase_amount": "purchase_amount",
     "purchase_date": "purchase_date",
+    "difficulty": "course_data.difficulty",
 }
+
+# Порядок значений сложности для сортировки (None → 0, easy → 1, ...).
+_DIFFICULTY_ORDER = {"easy": 1, "normal": 2, "hard": 3}
 
 # Ключи сортировки, для которых пустое значение трактуется как 0 (числовые).
 NUMERIC_SORT_KEYS = (
@@ -269,6 +273,7 @@ def apply_filters(
     with_certificate: Optional[bool],
     language: Optional[str],
     unbought_paid: Optional[bool],
+    difficulty: Optional[str],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -309,6 +314,14 @@ def apply_filters(
             if c.get("course_data", {}).get("language") == language
         ]
 
+    # "none" в URL соответствует курсам без уровня сложности (difficulty=None).
+    if difficulty is not None:
+        target = None if difficulty == "none" else difficulty
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("difficulty") == target
+        ]
+
     return filtered
 
 # ------------------------------------------------------------
@@ -317,9 +330,12 @@ def apply_filters(
 def _make_sort_key(key_path: str) -> Callable[[dict], Any]:
     """Создаёт функцию-ключ сортировки для указанного пути."""
     is_numeric = any(x in key_path for x in NUMERIC_SORT_KEYS)
+    is_difficulty = key_path == "course_data.difficulty"
 
     def sort_key(item: dict) -> Any:
         val = get_nested_value(item, key_path)
+        if is_difficulty:
+            return _DIFFICULTY_ORDER.get(val, 0)
         if val is None:
             return 0 if is_numeric else ""
         return val
@@ -377,6 +393,7 @@ async def index(
     unbought_paid: Optional[str] = None,
     q: Optional[str] = None,
     message: Optional[str] = None,
+    difficulty: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -397,6 +414,7 @@ async def index(
         with_certificate=b_with_certificate,
         language=language,
         unbought_paid=b_unbought_paid,
+        difficulty=difficulty,
     )
 
     purchase_stats = build_purchase_stats(all_courses)
@@ -429,6 +447,7 @@ async def index(
                 "language": language,
                 "with_certificate": b_with_certificate,
                 "unbought_paid": b_unbought_paid,
+                "difficulty": difficulty,
                 "q": q,
             },
         },

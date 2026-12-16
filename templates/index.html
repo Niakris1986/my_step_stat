@@ -81,6 +81,7 @@
                             <option value="progress" {% if params.sort == 'progress' %}selected{% endif %}>По прогрессу</option>
                             <option value="purchase_amount" {% if params.sort == 'purchase_amount' %}selected{% endif %}>По сумме покупки</option>
                             <option value="purchase_date" {% if params.sort == 'purchase_date' %}selected{% endif %}>По дате покупки</option>
+                            <option value="difficulty" {% if params.sort == 'difficulty' %}selected{% endif %}>По сложности</option>
                         </select>
                         <select name="order" class="w-full mt-2 p-2 border rounded-md text-sm bg-gray-50 focus:ring-blue-500" onchange="this.form.submit()">
                             <option value="desc" {% if params.order == 'desc' %}selected{% endif %}>По убыванию</option>
@@ -121,6 +122,27 @@
                         <label class="flex items-center gap-2 cursor-pointer text-sm">
                             <input type="checkbox" name="with_certificate" value="true" {% if params.with_certificate == True %}checked{% endif %} onchange="handleCheckbox(this)">
                             С сертификатом
+                        </label>
+                    </div>
+
+                    <!-- Сложность -->
+                    <div class="filter-section space-y-2">
+                        <label class="block text-xs font-semibold text-gray-500 uppercase mb-2">Сложность</label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="difficulty" value="easy" {% if params.difficulty == 'easy' %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Начальная
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="difficulty" value="normal" {% if params.difficulty == 'normal' %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Средняя
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="difficulty" value="hard" {% if params.difficulty == 'hard' %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Высокая
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="difficulty" value="none" {% if params.difficulty == 'none' %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Без уровня
                         </label>
                     </div>
 
@@ -262,8 +284,8 @@
             const name = checkbox.name;
 
             // Взаимоисключающие группы чекбоксов с общим именем:
-            // is_paid — "Бесплатные"/"Платные", is_archived — "В архиве"/"Прохожу".
-            if (name === 'is_paid' || name === 'is_archived') {
+            // is_paid, is_archived, difficulty — только одно значение одновременно.
+            if (name === 'is_paid' || name === 'is_archived' || name === 'difficulty') {
                 const checkboxes = form.querySelectorAll(`input[name="${name}"]`);
                 checkboxes.forEach(cb => { if (cb !== checkbox) cb.checked = false; });
             }
