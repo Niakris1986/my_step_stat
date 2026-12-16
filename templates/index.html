@@ -16,10 +16,16 @@
         <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
             <div class="flex items-center gap-4">
                 <h1 class="text-xl font-bold text-blue-600">StepStat Local</h1>
-                <form action="/" method="get" class="relative">
-                    <input type="text" name="q" placeholder="Поиск по курсам..." value="{{ params.q or '' }}" 
-                           class="w-64 md:w-96 pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <form action="/" method="get" class="relative" id="search-form">
+                    <input type="text" name="q" id="search-input" placeholder="Поиск по курсам..." value="{{ params.q or '' }}"
+                           class="w-64 md:w-96 pl-10 pr-8 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <svg class="w-5 h-5 absolute left-3 top-2.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    {% if params.q %}
+                    <button type="button" onclick="clearSearch()" title="Сбросить поиск"
+                            class="absolute right-2.5 top-2.5 text-gray-400 hover:text-gray-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                    {% endif %}
                     {% for k, v in params.items() if k != 'q' and v is not none %}
                     <input type="hidden" name="{{ k }}" value="{{ v|lower if v is sameas true or v is sameas false else v }}">
                     {% endfor %}
@@ -47,7 +53,7 @@
     <div class="max-w-7xl mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
         <!-- Sidebar Filters -->
         <aside class="w-full md:w-64 flex-shrink-0">
-            <div class="bg-white p-4 rounded-xl shadow-sm border sticky top-24">
+            <div class="bg-white p-4 rounded-xl shadow-sm border sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
                 <h2 class="font-bold mb-4 flex items-center gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
                     Фильтры
@@ -291,6 +297,12 @@
     </div>
 
     <script>
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            document.getElementById('search-form').submit();
+        }
+
         function handleCheckbox(checkbox) {
             const form = checkbox.form;
             const name = checkbox.name;
