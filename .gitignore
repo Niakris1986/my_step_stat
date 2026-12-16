@@ -12,6 +12,9 @@ __pycache__/
 *.log
 *.txt
 *.bak
+*.bak*
+server.out
+server.err
 
 # Local scratch / debug scripts
 patch_*.py
