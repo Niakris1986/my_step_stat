@@ -161,6 +161,11 @@
                                 Куплено
                             </span>
                             {% endif %}
+                            {% if course.course_data.is_archived %}
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-100 text-gray-500" title="Курс перемещён в архив">
+                                В архиве
+                            </span>
+                            {% endif %}
                             <span class="text-xs text-gray-400">#{{ course.id }}</span>
                         </div>
                         <h3 class="font-bold text-gray-900 leading-tight mb-1 line-clamp-2" title="{{ course.title }}">
