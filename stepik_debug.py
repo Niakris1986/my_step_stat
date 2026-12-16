@@ -44,9 +44,8 @@ def _make_console_utf8_safe() -> None:
         # Попытка №1: перенастроить сам поток (обычный запуск скрипта).
         try:
             reconfigure(encoding="utf-8", errors="replace")
-            if (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") == "utf8":
-                if stream is sys.stdout or stream is sys.stderr:
-                    continue
+            if (getattr(stream, "encoding", "") or "").lower().replace("-", "") == "utf8":
+                continue
         except (ValueError, OSError):
             pass
 
@@ -814,6 +813,11 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
 # MAIN
 # ------------------------------------------------------------
 def main():
+    # Вызываем явно при каждом запуске: если main() запускается из фонового
+    # потока под uvicorn, sys.stdout может быть уже заменён после импорта
+    # модуля — повторный вызов гарантирует корректную кодировку.
+    _make_console_utf8_safe()
+
     start = time.perf_counter()
 
     token = get_token()
