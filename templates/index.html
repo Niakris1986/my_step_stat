@@ -116,6 +116,10 @@
                             Не купленные
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="high_progress" value="true" {% if params.high_progress == True %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Изучить (прогресс ≥ 70%)
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
                             <input type="checkbox" name="is_archived" value="true" {% if params.is_archived == True %}checked{% endif %} onchange="handleCheckbox(this)">
                             В архиве
                         </label>

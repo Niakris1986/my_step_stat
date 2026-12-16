@@ -278,6 +278,7 @@ def apply_filters(
     language: Optional[str],
     unbought_paid: Optional[bool],
     difficulty: Optional[str],
+    high_progress: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -315,6 +316,13 @@ def apply_filters(
         filtered = [
             c for c in filtered
             if c.get("course_data", {}).get("language") == language
+        ]
+
+    # Фильтр: курсы с прогрессом прохождения от 70%.
+    if high_progress:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("percent", 0) >= 70
         ]
 
     # "none" в URL соответствует курсам без уровня сложности (difficulty=None).
@@ -397,6 +405,7 @@ async def index(
     q: Optional[str] = None,
     message: Optional[str] = None,
     difficulty: Optional[str] = None,
+    high_progress: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -406,6 +415,7 @@ async def index(
     b_is_purchased = to_bool(is_purchased)
     b_with_certificate = to_bool(with_certificate)
     b_unbought_paid = to_bool(unbought_paid)
+    b_high_progress = to_bool(high_progress)
 
     filtered = apply_filters(
         all_courses,
@@ -418,6 +428,7 @@ async def index(
         language=language,
         unbought_paid=b_unbought_paid,
         difficulty=difficulty,
+        high_progress=b_high_progress,
     )
 
     purchase_stats = build_purchase_stats(all_courses)
@@ -450,6 +461,7 @@ async def index(
                 "language": language,
                 "with_certificate": b_with_certificate,
                 "unbought_paid": b_unbought_paid,
+                "high_progress": b_high_progress,
                 "difficulty": difficulty,
                 "q": q,
             },
