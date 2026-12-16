@@ -135,6 +135,10 @@
                             <input type="checkbox" name="with_certificate" value="true" {% if params.with_certificate == True %}checked{% endif %} onchange="handleCheckbox(this)">
                             С сертификатом
                         </label>
+                        <label class="flex items-center gap-2 cursor-pointer text-sm">
+                            <input type="checkbox" name="with_certificate" value="false" {% if params.with_certificate == False %}checked{% endif %} onchange="handleCheckbox(this)">
+                            Без сертификата
+                        </label>
                     </div>
 
                     <!-- Сложность -->
@@ -312,8 +316,8 @@
             const name = checkbox.name;
 
             // Взаимоисключающие группы чекбоксов с общим именем:
-            // is_paid, is_archived, difficulty — только одно значение одновременно.
-            if (name === 'is_paid' || name === 'is_archived' || name === 'difficulty') {
+            // is_paid, is_archived, difficulty, with_certificate — только одно значение одновременно.
+            if (name === 'is_paid' || name === 'is_archived' || name === 'difficulty' || name === 'with_certificate') {
                 const checkboxes = form.querySelectorAll(`input[name="${name}"]`);
                 checkboxes.forEach(cb => { if (cb !== checkbox) cb.checked = false; });
             }
