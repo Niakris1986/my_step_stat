@@ -6,7 +6,6 @@
 
 import json
 import logging
-import os
 import threading
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -23,11 +22,16 @@ import stepik_debug
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Корневая директория проекта (рядом с app.py).
+# Использование __file__ вместо CWD гарантирует корректную работу
+# при запуске сервера из любой рабочей директории.
+BASE_DIR = Path(__file__).parent
+
 # Канонический файл с курсами. Именно в него пишет stepik_debug.save_json().
-COURSES_FILE = Path("my_courses.json")
+COURSES_FILE = BASE_DIR / "my_courses.json"
 # Резервный файл, который save_json() использует только если не удалось
 # записать основной. Читаем его лишь как fallback — с предупреждением в лог.
-FALLBACK_COURSES_FILE = Path("my_courses.json.new")
+FALLBACK_COURSES_FILE = BASE_DIR / "my_courses.json.new"
 
 INDEX_TEMPLATE = "index.html"
 DEFAULT_SORT = "created"
@@ -62,11 +66,12 @@ _FALSE_VALUES = {"false", "0", "no"}
 # ------------------------------------------------------------
 # APP / TEMPLATES
 # ------------------------------------------------------------
-if not os.path.exists("static"):
-    os.makedirs("static")
+static_dir = BASE_DIR / "static"
+if not static_dir.exists():
+    static_dir.mkdir()
 
 app = FastAPI(title="My Stepik Courses")
-templates = Jinja2Templates(directory="templates")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 @app.middleware("http")

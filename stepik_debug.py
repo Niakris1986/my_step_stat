@@ -80,11 +80,13 @@ AUTH_URL = "https://stepik.org/oauth2/authorize/"
 TOKEN_URL = "https://stepik.org/oauth2/token/"
 API_URL = "https://stepik.org/api/"
 
-TOKEN_FILE = Path("stepik_token.json")
-SUBSCRIPTIONS_FILE = Path("my_subscriptions.json")
-OUTPUT_FILE = Path("my_courses.json")
-MISSING_FILE = Path("missing_courses.json")
-PAYMENTS_FILE = Path("my_payments.json")
+BASE_DIR = Path(__file__).parent
+
+TOKEN_FILE = BASE_DIR / "stepik_token.json"
+SUBSCRIPTIONS_FILE = BASE_DIR / "my_subscriptions.json"
+OUTPUT_FILE = BASE_DIR / "my_courses.json"
+MISSING_FILE = BASE_DIR / "missing_courses.json"
+PAYMENTS_FILE = BASE_DIR / "my_payments.json"
 
 MAX_WORKERS = 8
 BATCH_SIZE = 50
