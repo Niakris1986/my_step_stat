@@ -176,7 +176,7 @@
                     <img src="{{ course.course_data.cover or 'https://stepik.org/static/images/default_course_cover.png' }}" 
                          alt="{{ course.title }}" class="h-32 w-full object-cover">
                     <div class="p-4 flex-grow">
-                        <div class="flex items-center justify-between mb-2">
+                        <div class="flex flex-wrap items-center gap-1 mb-2">
                             <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded {{ 'bg-green-100 text-green-700' if not course.course_data.is_paid else 'bg-blue-100 text-blue-700' }}">
                                 {{ 'Бесплатно' if not course.course_data.is_paid else 'Платно' }}
                             </span>
@@ -188,6 +188,16 @@
                             {% if course.course_data.is_archived %}
                             <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-100 text-gray-500" title="Курс перемещён в архив">
                                 В архиве
+                            </span>
+                            {% endif %}
+                            {% if not course.course_data.is_public %}
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-orange-100 text-orange-600" title="Курс не опубликован (черновик)">
+                                Черновик
+                            </span>
+                            {% endif %}
+                            {% if not course.course_data.is_enabled %}
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-100 text-red-600" title="Курс отключён на платформе">
+                                Закрыт
                             </span>
                             {% endif %}
                             <span class="text-xs text-gray-400">#{{ course.id }}</span>
