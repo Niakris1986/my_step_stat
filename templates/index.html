@@ -171,9 +171,19 @@
                         <h3 class="font-bold text-gray-900 leading-tight mb-1 line-clamp-2" title="{{ course.title }}">
                             {{ course.title }}
                         </h3>
-                        <p class="text-xs text-gray-400 mb-2">
+                        <p class="text-xs text-gray-400 mb-1">
                             Автор: {{ course.owner_name or 'Неизвестен' }}
                         </p>
+                        {% set diff = course.course_data.difficulty %}
+                        {% if diff == 'easy' %}
+                        <p class="text-[10px] font-semibold text-emerald-600 mb-2">● Начальная сложность</p>
+                        {% elif diff == 'normal' %}
+                        <p class="text-[10px] font-semibold text-yellow-600 mb-2">● Средняя сложность</p>
+                        {% elif diff == 'hard' %}
+                        <p class="text-[10px] font-semibold text-red-500 mb-2">● Высокая сложность</p>
+                        {% else %}
+                        <p class="text-[10px] text-gray-400 mb-2">● Без уровня</p>
+                        {% endif %}
                         <p class="text-sm text-gray-500 line-clamp-2 mb-4">
                             {{ course.summary }}
                         </p>
