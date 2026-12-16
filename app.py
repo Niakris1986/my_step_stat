@@ -304,12 +304,11 @@ def apply_filters(
     if is_purchased is not None:
         filtered = [c for c in filtered if c.get("is_purchased") == is_purchased]
 
-    # Комбинированный фильтр: платные И не купленные курсы.
+    # Фильтр: не купленные курсы (любые — платные и бесплатные).
     if unbought_paid:
         filtered = [
             c for c in filtered
-            if c.get("course_data", {}).get("is_paid") is True
-            and not c.get("is_purchased")
+            if not c.get("is_purchased")
         ]
 
     if language:
