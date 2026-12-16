@@ -93,7 +93,7 @@ BATCH_SIZE = 50
 PAGE_GROUP_SIZE = 32
 REQUEST_TIMEOUT = 60
 
-USE_SUBSCRIPTIONS_CACHE = True
+USE_CACHE = True
 # Сколько секунд считать кэш платежей актуальным. Платежи качаются
 # при каждой синхронизации, если кэш старше этого TTL. 0 = всегда
 # перекачивать (всегда свежие покупки).
@@ -418,7 +418,7 @@ def download_all_subscriptions(token, user_id):
 
 
 def get_all_subscriptions(token, user_id):
-    if USE_SUBSCRIPTIONS_CACHE and SUBSCRIPTIONS_FILE.exists():
+    if USE_CACHE and SUBSCRIPTIONS_FILE.exists():
         cached = load_json(SUBSCRIPTIONS_FILE)
 
         if cached and isinstance(cached, dict) and cached.get("user_id") == user_id:
@@ -505,7 +505,7 @@ def get_all_payments(token, user_id):
     # ограничен по времени: если он старше PAYMENTS_CACHE_TTL, файл
     # перекачивается заново. Иначе новый купленный курс не получит
     # отметку is_purchased до истечения кэша.
-    if USE_SUBSCRIPTIONS_CACHE and PAYMENTS_FILE.exists():
+    if USE_CACHE and PAYMENTS_FILE.exists():
         cached = load_json(PAYMENTS_FILE)
 
         if (
