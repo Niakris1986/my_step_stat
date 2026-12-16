@@ -6,12 +6,13 @@
 
 import json
 import logging
+import shutil
 import threading
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from fastapi import BackgroundTasks, FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import BackgroundTasks, FastAPI, File, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 import stepik_debug
@@ -26,6 +27,10 @@ logger = logging.getLogger(__name__)
 # Использование __file__ вместо CWD гарантирует корректную работу
 # при запуске сервера из любой рабочей директории.
 BASE_DIR = Path(__file__).parent
+
+# Папка для PDF-чеков купленных курсов. Файлы хранятся как {course_id}.pdf.
+RECEIPTS_DIR = BASE_DIR / "receipts"
+RECEIPTS_DIR.mkdir(exist_ok=True)
 
 # Канонический файл с курсами. Именно в него пишет stepik_debug.save_json().
 COURSES_FILE = BASE_DIR / "my_courses.json"
@@ -441,6 +446,8 @@ async def index(
         if c.get("course_data", {}).get("language")
     })
 
+    receipts_set = {int(p.stem) for p in RECEIPTS_DIR.glob("*.pdf")}
+
     return templates.TemplateResponse(
         request=request,
         name=INDEX_TEMPLATE,
@@ -451,6 +458,7 @@ async def index(
             "languages": languages,
             "purchase_stats": purchase_stats,
             "message": message,
+            "receipts_set": receipts_set,
             "params": {
                 "sort": sort,
                 "order": order,
@@ -520,6 +528,28 @@ async def sync_courses(background_tasks: BackgroundTasks):
 
     background_tasks.add_task(run_sync)
     return RedirectResponse(url="/?message=Sync+started+in+background")
+
+
+@app.post("/receipts/{course_id}/upload")
+async def upload_receipt(course_id: int, file: UploadFile = File(...)):
+    """Сохраняет PDF-чек для курса."""
+    receipt_path = RECEIPTS_DIR / f"{course_id}.pdf"
+    with open(receipt_path, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+    return RedirectResponse(url="/?message=Receipt+uploaded", status_code=303)
+
+
+@app.get("/receipts/{course_id}/download")
+async def download_receipt(course_id: int):
+    """Возвращает PDF-чек для скачивания."""
+    receipt_path = RECEIPTS_DIR / f"{course_id}.pdf"
+    if not receipt_path.exists():
+        return RedirectResponse(url="/?message=Receipt+not+found")
+    return FileResponse(
+        path=str(receipt_path),
+        media_type="application/pdf",
+        filename=f"receipt_{course_id}.pdf",
+    )
 
 
 if __name__ == "__main__":
