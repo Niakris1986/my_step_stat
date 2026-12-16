@@ -375,6 +375,7 @@ async def index(
     with_certificate: Optional[str] = None,
     unbought_paid: Optional[str] = None,
     q: Optional[str] = None,
+    message: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -416,6 +417,7 @@ async def index(
             "found": len(filtered),
             "languages": languages,
             "purchase_stats": purchase_stats,
+            "message": message,
             "params": {
                 "sort": sort,
                 "order": order,
