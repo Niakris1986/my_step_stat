@@ -245,6 +245,12 @@
                                 <div class="bg-blue-600 h-1.5 rounded-full" style="width: {{ course.progress.percent if course.progress else 0 }}%"></div>
                             </div>
                             {% if course.progress %}
+                            {% set mp = course.progress.materials_percent | default(none) %}
+                            {% if mp is not none and mp != course.progress.percent %}
+                            <div class="text-[10px] text-gray-400 text-right">
+                                {{ mp }}% материалов пройдено
+                            </div>
+                            {% endif %}
                             <div class="text-[10px] text-gray-400 text-right">
                                 {{ course.progress.score|int if course.progress.score % 1 == 0 else course.progress.score }}/{{ course.progress.cost }} баллов
                             </div>

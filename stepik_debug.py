@@ -760,11 +760,17 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
             if cost > 0:
                 percent = round((score / cost) * 100, 2)
 
+            # API may return its own percent representing materials progress
+            # (steps viewed / total steps), which differs from score-based percent
+            api_percent = prog.get("percent")
+            materials_percent = round(api_percent, 2) if api_percent is not None else None
+
             course_progress = {
                 "id": pid,
                 "score": score,
                 "cost": cost,
                 "percent": percent,
+                "materials_percent": materials_percent,
                 "is_passed": prog.get("is_passed", False)
             }
 
