@@ -82,6 +82,8 @@
                             <option value="purchase_amount" {% if params.sort == 'purchase_amount' %}selected{% endif %}>По сумме покупки</option>
                             <option value="purchase_date" {% if params.sort == 'purchase_date' %}selected{% endif %}>По дате покупки</option>
                             <option value="difficulty" {% if params.sort == 'difficulty' %}selected{% endif %}>По сложности</option>
+                            <option value="quizzes" {% if params.sort == 'quizzes' %}selected{% endif %}>По кол-ву тестов</option>
+                            <option value="challenges" {% if params.sort == 'challenges' %}selected{% endif %}>По кол-ву задач</option>
                         </select>
                         <select name="order" class="w-full mt-2 p-2 border rounded-md text-sm bg-gray-50 focus:ring-blue-500" onchange="this.form.submit()">
                             <option value="desc" {% if params.order == 'desc' %}selected{% endif %}>По убыванию</option>

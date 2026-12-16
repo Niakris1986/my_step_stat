@@ -49,6 +49,8 @@ SORT_MAP = {
     "purchase_amount": "purchase_amount",
     "purchase_date": "purchase_date",
     "difficulty": "course_data.difficulty",
+    "quizzes": "course_data.quizzes_count",
+    "challenges": "course_data.challenges_count",
 }
 
 # Порядок значений сложности для сортировки (None → 0, easy → 1, ...).
@@ -61,6 +63,8 @@ NUMERIC_SORT_KEYS = (
     "percent",
     "readiness",
     "purchase_amount",
+    "quizzes_count",
+    "challenges_count",
 )
 
 _TRUE_VALUES = {"true", "1", "yes"}

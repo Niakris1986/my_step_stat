@@ -85,6 +85,42 @@ my_courses.json     — локальная база курсов (генерир
 | `CLIENT_ID` | OAuth2 Client ID приложения Stepik |
 | `CLIENT_SECRET` | OAuth2 Client Secret приложения Stepik |
 
+## Управление сервером (PowerShell)
+
+После изменения кода сервер нужно перезапустить вручную.
+
+### Запустить сервер в фоне
+
+```powershell
+Start-Process -FilePath ".venv\Scripts\python.exe" -ArgumentList "-m uvicorn app:app --host 0.0.0.0 --port 8002" -RedirectStandardOutput "server.out" -RedirectStandardError "server.err" -NoNewWindow
+```
+
+Логи пишутся в `server.out` (запросы) и `server.err` (ошибки/старт).
+
+### Перезапустить сервер
+
+**Шаг 1.** Узнать PID процесса, занимающего порт 8002:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8002 | Select-Object -ExpandProperty OwningProcess
+```
+
+**Шаг 2.** Остановить процесс (подставить PID из шага 1):
+
+```powershell
+Stop-Process -Id <PID> -Force
+```
+
+**Шаг 3.** Запустить снова (команда из раздела выше).
+
+### Проверить, что сервер поднялся
+
+```powershell
+Get-Content server.err -Tail 5
+```
+
+Должно быть: `Application startup complete.`
+
 ## Требования
 
 - Python 3.14+
