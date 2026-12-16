@@ -66,10 +66,6 @@ _FALSE_VALUES = {"false", "0", "no"}
 # ------------------------------------------------------------
 # APP / TEMPLATES
 # ------------------------------------------------------------
-static_dir = BASE_DIR / "static"
-if not static_dir.exists():
-    static_dir.mkdir()
-
 app = FastAPI(title="My Stepik Courses")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
