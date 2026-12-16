@@ -212,6 +212,12 @@
                                 <span class="font-bold">−{{ saved|money }} {{ course.currency or 'RUB' }}</span>
                             </div>
                             {% endif %}
+                            {% if course.purchase_date %}
+                            <div class="flex justify-between">
+                                <span>Дата покупки:</span>
+                                <span class="text-gray-500">{{ course.purchase_date[:10] }}</span>
+                            </div>
+                            {% endif %}
                         </div>
                         {% endif %}
                     </div>
