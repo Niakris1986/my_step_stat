@@ -1,3 +1,11 @@
+{#-- Reusable macros --#}
+{% macro badge(text, classes, title='') %}<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded {{ classes }}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}</span>{% endmacro %}
+{% macro filter_cb(name, value, label, checked=false) %}
+<label class="flex items-center gap-2 cursor-pointer text-sm">
+    <input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} onchange="handleCheckbox(this)">
+    {{ label }}
+</label>{% endmacro %}
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -99,67 +107,25 @@
 
                     <!-- Булевы фильтры -->
                     <div class="filter-section space-y-2">
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_paid" value="false" {% if params.is_paid == False %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Бесплатные
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_paid" value="true" {% if params.is_paid == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Платные
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_purchased" value="true" {% if params.is_purchased == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Купленные
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="unbought_paid" value="true" {% if params.unbought_paid == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Не купленные
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="high_progress" value="true" {% if params.high_progress == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Изучить (прогресс ≥ 70%)
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_archived" value="true" {% if params.is_archived == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            В архиве
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_archived" value="false" {% if params.is_archived == False %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Прохожу (курсы не в архиве)
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="is_favorite" value="true" {% if params.is_favorite == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            В избранном
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="with_certificate" value="true" {% if params.with_certificate == True %}checked{% endif %} onchange="handleCheckbox(this)">
-                            С сертификатом
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="with_certificate" value="false" {% if params.with_certificate == False %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Без сертификата
-                        </label>
+                        {{ filter_cb('is_paid', 'false', 'Бесплатные', params.is_paid == False) }}
+                        {{ filter_cb('is_paid', 'true', 'Платные', params.is_paid == True) }}
+                        {{ filter_cb('is_purchased', 'true', 'Купленные', params.is_purchased == True) }}
+                        {{ filter_cb('unbought_paid', 'true', 'Не купленные', params.unbought_paid == True) }}
+                        {{ filter_cb('high_progress', 'true', 'Изучить (прогресс ≥ 70%)', params.high_progress == True) }}
+                        {{ filter_cb('is_archived', 'true', 'В архиве', params.is_archived == True) }}
+                        {{ filter_cb('is_archived', 'false', 'Прохожу (курсы не в архиве)', params.is_archived == False) }}
+                        {{ filter_cb('is_favorite', 'true', 'В избранном', params.is_favorite == True) }}
+                        {{ filter_cb('with_certificate', 'true', 'С сертификатом', params.with_certificate == True) }}
+                        {{ filter_cb('with_certificate', 'false', 'Без сертификата', params.with_certificate == False) }}
                     </div>
 
                     <!-- Сложность -->
                     <div class="filter-section space-y-2">
                         <label class="block text-xs font-semibold text-gray-500 uppercase mb-2">Сложность</label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="difficulty" value="easy" {% if params.difficulty == 'easy' %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Начальная
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="difficulty" value="normal" {% if params.difficulty == 'normal' %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Средняя
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="difficulty" value="hard" {% if params.difficulty == 'hard' %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Высокая
-                        </label>
-                        <label class="flex items-center gap-2 cursor-pointer text-sm">
-                            <input type="checkbox" name="difficulty" value="none" {% if params.difficulty == 'none' %}checked{% endif %} onchange="handleCheckbox(this)">
-                            Без уровня
-                        </label>
+                        {{ filter_cb('difficulty', 'easy', 'Начальная', params.difficulty == 'easy') }}
+                        {{ filter_cb('difficulty', 'normal', 'Средняя', params.difficulty == 'normal') }}
+                        {{ filter_cb('difficulty', 'hard', 'Высокая', params.difficulty == 'hard') }}
+                        {{ filter_cb('difficulty', 'none', 'Без уровня', params.difficulty == 'none') }}
                     </div>
 
                     <!-- Язык -->
@@ -191,29 +157,11 @@
                          alt="{{ course.title }}" class="h-32 w-full object-cover">
                     <div class="p-4 flex-grow">
                         <div class="flex flex-wrap items-center gap-1 mb-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded {{ 'bg-green-100 text-green-700' if not course.course_data.is_paid else 'bg-blue-100 text-blue-700' }}">
-                                {{ 'Бесплатно' if not course.course_data.is_paid else 'Платно' }}
-                            </span>
-                            {% if course.is_purchased %}
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-purple-100 text-purple-700" title="Курс куплен или доступен по подписке">
-                                Куплено
-                            </span>
-                            {% endif %}
-                            {% if course.course_data.is_archived %}
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-100 text-gray-500" title="Курс перемещён в архив">
-                                В архиве
-                            </span>
-                            {% endif %}
-                            {% if not course.course_data.is_public %}
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-orange-100 text-orange-600" title="Курс не опубликован (черновик)">
-                                Черновик
-                            </span>
-                            {% endif %}
-                            {% if not course.course_data.is_enabled %}
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-100 text-red-600" title="Курс отключён на платформе">
-                                Закрыт
-                            </span>
-                            {% endif %}
+                            {{ badge('Бесплатно' if not course.course_data.is_paid else 'Платно', 'bg-green-100 text-green-700' if not course.course_data.is_paid else 'bg-blue-100 text-blue-700') }}
+                            {% if course.is_purchased %}{{ badge('Куплено', 'bg-purple-100 text-purple-700', 'Курс куплен или доступен по подписке') }}{% endif %}
+                            {% if course.course_data.is_archived %}{{ badge('В архиве', 'bg-gray-100 text-gray-500', 'Курс перемещён в архив') }}{% endif %}
+                            {% if not course.course_data.is_public %}{{ badge('Черновик', 'bg-orange-100 text-orange-600', 'Курс не опубликован (черновик)') }}{% endif %}
+                            {% if not course.course_data.is_enabled %}{{ badge('Закрыт', 'bg-red-100 text-red-600', 'Курс отключён на платформе') }}{% endif %}
                             <span class="text-xs text-gray-400">#{{ course.id }}</span>
                         </div>
                         <h3 class="font-bold text-gray-900 leading-tight mb-1 line-clamp-2" title="{{ course.title }}">

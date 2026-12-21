@@ -566,15 +566,57 @@ def parse_amount(value):
 
 
 # ------------------------------------------------------------
+# BATCH HELPERS
+# ------------------------------------------------------------
+def _fetch_batch(token: str, endpoint: str, response_key: str, ids: list) -> list:
+    """Fetch a single batch of items by IDs from a Stepik API endpoint."""
+    params = [("ids[]", id_) for id_ in ids]
+    return api_get(token, endpoint, params).get(response_key, [])
+
+
+def _fetch_all_by_ids(
+    token: str,
+    endpoint: str,
+    response_key: str,
+    ids: list,
+    label: str,
+) -> dict:
+    """Fetch all items by ID list using parallel batches. Returns {id: item} dict."""
+    if not ids:
+        return {}
+
+    batches = [ids[i:i + BATCH_SIZE] for i in range(0, len(ids), BATCH_SIZE)]
+    items: dict = {}
+    total = len(batches)
+
+    print(f"Loading {label} ({len(ids)} items)...")
+
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        futures = {
+            executor.submit(_fetch_batch, token, endpoint, response_key, batch): batch
+            for batch in batches
+        }
+
+        for i, future in enumerate(as_completed(futures), 1):
+            try:
+                for item in future.result():
+                    items[item["id"]] = item
+            except Exception as e:
+                print(f"Failed {label} batch: {e}")
+                raise
+
+            if i % 10 == 0 or i == total:
+                print(
+                    f"{label.capitalize()} batches: {i}/{total}, "
+                    f"loaded {len(items)} items"
+                )
+
+    return items
+
+
+# ------------------------------------------------------------
 # COURSE DETAILS
 # ------------------------------------------------------------
-def get_courses_batch(token, course_ids):
-    params = [("ids[]", cid) for cid in course_ids]
-    data = api_get(token, "courses", params)
-
-    return data.get("courses", [])
-
-
 def get_course_details(token, course_ids):
     batches = [
         course_ids[i:i + BATCH_SIZE]
@@ -586,21 +628,18 @@ def get_course_details(token, course_ids):
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
         futures = {
-            executor.submit(get_courses_batch, token, batch): batch
+            executor.submit(_fetch_batch, token, "courses", "courses", batch): batch
             for batch in batches
         }
 
         for i, future in enumerate(as_completed(futures), 1):
             batch = futures[future]
-
             try:
-                items = future.result()
+                for course in future.result():
+                    courses[course["id"]] = course
             except Exception as e:
-                print(f"Failed batch {batch}: {e}")
+                print(f"Failed courses batch: {e}")
                 raise
-
-            for course in items:
-                courses[course["id"]] = course
 
             if i % 10 == 0 or i == total:
                 print(
@@ -609,7 +648,6 @@ def get_course_details(token, course_ids):
                 )
 
     missing = sorted(set(course_ids) - set(courses))
-
     save_json(MISSING_FILE, missing)
 
     if missing:
@@ -622,89 +660,52 @@ def get_course_details(token, course_ids):
     )
 
 
-def get_users_batch(token, user_ids):
-    params = [("ids[]", uid) for uid in user_ids]
-    data = api_get(token, "users", params)
-    return data.get("users", [])
-
-
 def get_users_details(token, user_ids):
-    if not user_ids:
-        return {}
-
-    batches = [
-        user_ids[i:i + BATCH_SIZE]
-        for i in range(0, len(user_ids), BATCH_SIZE)
-    ]
-
-    users = {}
-    total = len(batches)
-
-    print(f"Loading details for {len(user_ids)} users...")
-
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        futures = {
-            executor.submit(get_users_batch, token, batch): batch
-            for batch in batches
-        }
-
-        for i, future in enumerate(as_completed(futures), 1):
-            try:
-                items = future.result()
-                for user in items:
-                    users[user["id"]] = user
-            except Exception as e:
-                print(f"Failed user batch: {e}")
-                raise
-
-            if i % 10 == 0 or i == total:
-                print(f"User batches: {i}/{total}, loaded {len(users)} users")
-
-    return users
-
-
-def get_progresses_batch(token, progress_ids):
-    params = [("ids[]", pid) for pid in progress_ids]
-    data = api_get(token, "progresses", params)
-    return data.get("progresses", [])
+    return _fetch_all_by_ids(token, "users", "users", user_ids, "users")
 
 
 def get_progresses_details(token, progress_ids):
-    if not progress_ids:
-        return {}
+    return _fetch_all_by_ids(
+        token, "progresses", "progresses", progress_ids, "progress"
+    )
 
-    batches = [
-        progress_ids[i:i + BATCH_SIZE]
-        for i in range(0, len(progress_ids), BATCH_SIZE)
+
+# ------------------------------------------------------------
+# RESULT HELPERS
+# ------------------------------------------------------------
+def _resolve_owner_name(course: dict, users: dict) -> str:
+    """Resolve display name for a course from its instructors or owner."""
+    instructors = course.get("instructors", [])
+    names = [
+        users[uid].get("full_name", "")
+        for uid in instructors
+        if uid in users
     ]
+    if not names:
+        owner_id = course.get("owner")
+        if owner_id and owner_id in users:
+            names.append(users[owner_id].get("full_name", ""))
+    return ", ".join(filter(None, names))
 
-    progresses = {}
-    total = len(batches)
 
-    print(f"Loading progress details for {len(progress_ids)} items...")
+def _build_progress(prog: dict) -> dict:
+    """Build the progress dict from a raw Stepik API progress object."""
+    cost = prog.get("cost", 0)
+    score = prog.get("score", 0)
+    percent = round((score / cost) * 100, 2) if cost > 0 else 0
 
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        futures = {
-            executor.submit(get_progresses_batch, token, batch): batch
-            for batch in batches
-        }
+    # API may return its own percent representing materials progress
+    # (steps viewed / total steps), which differs from score-based percent.
+    api_percent = prog.get("percent")
 
-        for i, future in enumerate(as_completed(futures), 1):
-            try:
-                items = future.result()
-                for prog in items:
-                    progresses[prog["id"]] = prog
-            except Exception as e:
-                print(f"Failed progress batch: {e}")
-                raise
-
-            if i % 10 == 0 or i == total:
-                print(
-                    f"Progress batches: {i}/{total}, "
-                    f"loaded {len(progresses)} items"
-                )
-
-    return progresses
+    return {
+        "id": prog["id"],
+        "score": score,
+        "cost": cost,
+        "percent": percent,
+        "materials_percent": round(api_percent, 2) if api_percent is not None else None,
+        "is_passed": prog.get("is_passed", False),
+    }
 
 
 # ------------------------------------------------------------
@@ -724,76 +725,19 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
 
     for course in courses:
         cid = course["id"]
-
         owner_id = course.get("owner")
-
-        # Собираем имена авторов (инструкторов)
-        instructors = course.get("instructors", [])
-        author_names = []
-        for uid in instructors:
-            if uid in users:
-                author_names.append(users[uid].get("full_name", ""))
-
-        # Если инструкторов нет, берем владельца
-        if not author_names:
-            if owner_id and owner_id in users:
-                author_names.append(users[owner_id].get("full_name", ""))
-
-        owner_name = ", ".join(filter(None, author_names))
-
-        # Собираем данные о прогрессе
-        course_progress = None
-        # Ищем progress_id в подписке или в самом курсе
-        pid = None
         subs = subscription_map.get(cid, [])
-        if subs:
-            pid = subs[0].get("progress")
 
-        if not pid:
-            pid = course.get("progress")
+        owner_name = _resolve_owner_name(course, users)
 
-        if pid and pid in progresses:
-            prog = progresses[pid]
-            cost = prog.get("cost", 0)
-            score = prog.get("score", 0)
-            percent = 0
-            if cost > 0:
-                percent = round((score / cost) * 100, 2)
-
-            # API may return its own percent representing materials progress
-            # (steps viewed / total steps), which differs from score-based percent
-            api_percent = prog.get("percent")
-            materials_percent = round(api_percent, 2) if api_percent is not None else None
-
-            course_progress = {
-                "id": pid,
-                "score": score,
-                "cost": cost,
-                "percent": percent,
-                "materials_percent": materials_percent,
-                "is_passed": prog.get("is_passed", False)
-            }
-
-        # Платный ли курс и куплен ли он
-        is_paid = course.get("is_paid", False)
-        price = course.get("price")
-        currency = course.get("currency_code", "RUB")
+        # Determine progress_id from subscription first, then from course itself.
+        pid = (subs[0].get("progress") if subs else None) or course.get("progress")
+        course_progress = _build_progress(progresses[pid]) if pid and pid in progresses else None
 
         # Покупка определяется ТОЛЬКО по успешному платежу (course-payments).
         # Наличие подписки/записи на платный курс НЕ означает покупку:
         # на Stepik платные курсы доступны для просмотра без оплаты.
         payment = purchases.get(cid)
-
-        is_purchased = payment is not None
-
-        purchase_amount = None
-        purchase_promo = None
-        purchase_date = None
-
-        if payment:
-            purchase_amount = parse_amount(payment.get("amount"))
-            purchase_promo = payment.get("promo_code") or None
-            purchase_date = payment.get("payment_date")
 
         result.append({
             "id": cid,
@@ -802,20 +746,19 @@ def save_courses(courses, subscriptions, users=None, progresses=None,
             "owner_id": owner_id,
             "owner_name": owner_name,
             "url": f"https://stepik.org/course/{cid}",
-            "is_paid": is_paid,
-            "price": price,
-            "currency": currency,
-            "is_purchased": is_purchased,
-            "purchase_amount": purchase_amount,
-            "purchase_promo_code": purchase_promo,
-            "purchase_date": purchase_date,
+            "is_paid": course.get("is_paid", False),
+            "price": course.get("price"),
+            "currency": course.get("currency_code", "RUB"),
+            "is_purchased": payment is not None,
+            "purchase_amount": parse_amount(payment.get("amount")) if payment else None,
+            "purchase_promo_code": payment.get("promo_code") or None if payment else None,
+            "purchase_date": payment.get("payment_date") if payment else None,
             "subscriptions": subs,
             "progress": course_progress,
-            "course_data": course
+            "course_data": course,
         })
 
     save_json(OUTPUT_FILE, result)
-
     print(f"Saved {len(result)} courses to {OUTPUT_FILE}")
     return result
 

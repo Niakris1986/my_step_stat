@@ -414,31 +414,37 @@ async def index(
 ):
     all_courses = load_courses()
 
-    b_is_paid = to_bool(is_paid)
-    b_is_archived = to_bool(is_archived)
-    b_is_favorite = to_bool(is_favorite)
-    b_is_purchased = to_bool(is_purchased)
-    b_with_certificate = to_bool(with_certificate)
-    b_unbought_paid = to_bool(unbought_paid)
-    b_high_progress = to_bool(high_progress)
+    params = {
+        "sort": sort,
+        "order": order,
+        "is_paid": to_bool(is_paid),
+        "is_archived": to_bool(is_archived),
+        "is_favorite": to_bool(is_favorite),
+        "is_purchased": to_bool(is_purchased),
+        "language": language,
+        "with_certificate": to_bool(with_certificate),
+        "unbought_paid": to_bool(unbought_paid),
+        "high_progress": to_bool(high_progress),
+        "difficulty": difficulty,
+        "q": q,
+    }
 
     filtered = apply_filters(
         all_courses,
-        q=q,
-        is_paid=b_is_paid,
-        is_archived=b_is_archived,
-        is_favorite=b_is_favorite,
-        is_purchased=b_is_purchased,
-        with_certificate=b_with_certificate,
-        language=language,
-        unbought_paid=b_unbought_paid,
-        difficulty=difficulty,
-        high_progress=b_high_progress,
+        q=params["q"],
+        is_paid=params["is_paid"],
+        is_archived=params["is_archived"],
+        is_favorite=params["is_favorite"],
+        is_purchased=params["is_purchased"],
+        with_certificate=params["with_certificate"],
+        language=params["language"],
+        unbought_paid=params["unbought_paid"],
+        difficulty=params["difficulty"],
+        high_progress=params["high_progress"],
     )
 
     purchase_stats = build_purchase_stats(all_courses)
-
-    filtered = sort_courses(filtered, sort, order)
+    filtered = sort_courses(filtered, params["sort"], params["order"])
 
     languages = sorted({
         c.get("course_data", {}).get("language")
@@ -459,20 +465,7 @@ async def index(
             "purchase_stats": purchase_stats,
             "message": message,
             "receipts_set": receipts_set,
-            "params": {
-                "sort": sort,
-                "order": order,
-                "is_paid": b_is_paid,
-                "is_archived": b_is_archived,
-                "is_favorite": b_is_favorite,
-                "is_purchased": b_is_purchased,
-                "language": language,
-                "with_certificate": b_with_certificate,
-                "unbought_paid": b_unbought_paid,
-                "high_progress": b_high_progress,
-                "difficulty": difficulty,
-                "q": q,
-            },
+            "params": params,
         },
     )
 
