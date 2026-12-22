@@ -288,6 +288,7 @@ def apply_filters(
     passed_no_cert: Optional[bool],
     awaiting_cert: Optional[bool],
     has_certificate: Optional[bool],
+    not_completed: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -361,6 +362,13 @@ def apply_filters(
         filtered = [
             c for c in filtered
             if c.get("course_data", {}).get("certificate_link")
+        ]
+
+    # Не завершённые: прогресс менее 100%.
+    if not_completed:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("percent", 0) < 100
         ]
 
     # Завершённые: курсы, пройденные на 100%.
@@ -455,6 +463,7 @@ async def index(
     passed_no_cert: Optional[str] = None,
     awaiting_cert: Optional[str] = None,
     has_certificate: Optional[str] = None,
+    not_completed: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -474,6 +483,7 @@ async def index(
         "passed_no_cert": to_bool(passed_no_cert),
         "awaiting_cert": to_bool(awaiting_cert),
         "has_certificate": to_bool(has_certificate),
+        "not_completed": to_bool(not_completed),
         "q": q,
     }
 
@@ -493,6 +503,7 @@ async def index(
         passed_no_cert=params["passed_no_cert"],
         awaiting_cert=params["awaiting_cert"],
         has_certificate=params["has_certificate"],
+        not_completed=params["not_completed"],
     )
 
     purchase_stats = build_purchase_stats(all_courses)
