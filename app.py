@@ -287,6 +287,7 @@ def apply_filters(
     draft_or_closed: Optional[bool],
     passed_no_cert: Optional[bool],
     awaiting_cert: Optional[bool],
+    has_certificate: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -354,6 +355,13 @@ def apply_filters(
             score = prog.get("score") or 0
             return bool(threshold and score >= threshold)
         filtered = [c for c in filtered if _awaiting(c)]
+
+    # Сертификат получен: certificate_link заполнен (данные последней синхронизации).
+    if has_certificate:
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("certificate_link")
+        ]
 
     # Завершённые: курсы, пройденные на 100%.
     if passed_no_cert:
@@ -446,6 +454,7 @@ async def index(
     draft_or_closed: Optional[str] = None,
     passed_no_cert: Optional[str] = None,
     awaiting_cert: Optional[str] = None,
+    has_certificate: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -464,6 +473,7 @@ async def index(
         "draft_or_closed": to_bool(draft_or_closed),
         "passed_no_cert": to_bool(passed_no_cert),
         "awaiting_cert": to_bool(awaiting_cert),
+        "has_certificate": to_bool(has_certificate),
         "q": q,
     }
 
@@ -482,6 +492,7 @@ async def index(
         draft_or_closed=params["draft_or_closed"],
         passed_no_cert=params["passed_no_cert"],
         awaiting_cert=params["awaiting_cert"],
+        has_certificate=params["has_certificate"],
     )
 
     purchase_stats = build_purchase_stats(all_courses)
