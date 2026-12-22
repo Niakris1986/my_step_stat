@@ -117,6 +117,7 @@
                         {{ filter_cb('is_favorite', 'true', 'В избранном', params.is_favorite == True) }}
                         {{ filter_cb('with_certificate', 'true', 'С сертификатом', params.with_certificate == True) }}
                         {{ filter_cb('with_certificate', 'false', 'Без сертификата', params.with_certificate == False) }}
+                        {{ filter_cb('draft_or_closed', 'true', 'Черновики и закрытые', params.draft_or_closed == True) }}
                     </div>
 
                     <!-- Сложность -->
@@ -180,9 +181,13 @@
                         {% else %}
                         <p class="text-[10px] text-gray-400 mb-2">● Без уровня</p>
                         {% endif %}
-                        <p class="text-sm text-gray-500 line-clamp-2 mb-4">
+                        <p class="text-sm text-gray-500 line-clamp-2 mb-2">
                             {{ course.summary }}
                         </p>
+                        <div class="flex gap-3 text-[10px] text-gray-400 mb-2">
+                            <span title="Тесты">🧪 {{ course.course_data.quizzes_count or 0 }} тестов</span>
+                            <span title="Задачи">💻 {{ course.course_data.challenges_count or 0 }} задач</span>
+                        </div>
 
                         <div class="mt-auto">
                             <div class="flex justify-between text-[10px] mb-1">

@@ -284,6 +284,7 @@ def apply_filters(
     unbought_paid: Optional[bool],
     difficulty: Optional[str],
     high_progress: Optional[bool],
+    draft_or_closed: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -336,6 +337,14 @@ def apply_filters(
         filtered = [
             c for c in filtered
             if c.get("course_data", {}).get("difficulty") == target
+        ]
+
+    # Черновики (is_public=False) и/или закрытые (is_enabled=False).
+    if draft_or_closed:
+        filtered = [
+            c for c in filtered
+            if not c.get("course_data", {}).get("is_public", True)
+            or not c.get("course_data", {}).get("is_enabled", True)
         ]
 
     return filtered
@@ -411,6 +420,7 @@ async def index(
     message: Optional[str] = None,
     difficulty: Optional[str] = None,
     high_progress: Optional[str] = None,
+    draft_or_closed: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -426,6 +436,7 @@ async def index(
         "unbought_paid": to_bool(unbought_paid),
         "high_progress": to_bool(high_progress),
         "difficulty": difficulty,
+        "draft_or_closed": to_bool(draft_or_closed),
         "q": q,
     }
 
@@ -441,6 +452,7 @@ async def index(
         unbought_paid=params["unbought_paid"],
         difficulty=params["difficulty"],
         high_progress=params["high_progress"],
+        draft_or_closed=params["draft_or_closed"],
     )
 
     purchase_stats = build_purchase_stats(all_courses)
