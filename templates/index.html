@@ -174,7 +174,7 @@
                             {{ course.title }}
                         </h3>
                         <p class="text-xs text-gray-400 mb-1">
-                            Автор: {{ course.owner_name or 'Неизвестен' }}
+                            Автор: {% if course.owner_id %}<a href="https://stepik.org/users/{{ course.owner_id }}/profile" target="_blank" class="hover:underline text-blue-400">{{ course.owner_name or 'Неизвестен' }}</a>{% else %}{{ course.owner_name or 'Неизвестен' }}{% endif %}
                         </p>
                         {% set diff = course.course_data.difficulty %}
                         {% if diff == 'easy' %}
