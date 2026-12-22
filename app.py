@@ -285,6 +285,7 @@ def apply_filters(
     difficulty: Optional[str],
     high_progress: Optional[bool],
     draft_or_closed: Optional[bool],
+    passed_no_cert: Optional[bool],
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -337,6 +338,14 @@ def apply_filters(
         filtered = [
             c for c in filtered
             if c.get("course_data", {}).get("difficulty") == target
+        ]
+
+    # Завершённые без сертификата: пройдены, но курс не выдаёт сертификат.
+    if passed_no_cert:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("is_passed")
+            and not c.get("course_data", {}).get("with_certificate")
         ]
 
     # Черновики (is_public=False) и/или закрытые (is_enabled=False).
@@ -421,6 +430,7 @@ async def index(
     difficulty: Optional[str] = None,
     high_progress: Optional[str] = None,
     draft_or_closed: Optional[str] = None,
+    passed_no_cert: Optional[str] = None,
 ):
     all_courses = load_courses()
 
@@ -437,6 +447,7 @@ async def index(
         "high_progress": to_bool(high_progress),
         "difficulty": difficulty,
         "draft_or_closed": to_bool(draft_or_closed),
+        "passed_no_cert": to_bool(passed_no_cert),
         "q": q,
     }
 
@@ -453,6 +464,7 @@ async def index(
         difficulty=params["difficulty"],
         high_progress=params["high_progress"],
         draft_or_closed=params["draft_or_closed"],
+        passed_no_cert=params["passed_no_cert"],
     )
 
     purchase_stats = build_purchase_stats(all_courses)
