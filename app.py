@@ -355,12 +355,11 @@ def apply_filters(
             return bool(threshold and score >= threshold)
         filtered = [c for c in filtered if _awaiting(c)]
 
-    # Завершённые без сертификата: пройдены, но курс не выдаёт сертификат.
+    # Завершённые: курсы, пройденные на 100%.
     if passed_no_cert:
         filtered = [
             c for c in filtered
-            if (c.get("progress") or {}).get("is_passed")
-            and not c.get("course_data", {}).get("with_certificate")
+            if (c.get("progress") or {}).get("percent", 0) >= 100
         ]
 
     # Черновики (is_public=False) и/или закрытые (is_enabled=False).
