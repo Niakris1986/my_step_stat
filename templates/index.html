@@ -193,6 +193,7 @@
                             <span title="Тесты">🧪 {{ course.course_data.quizzes_count or 0 }} тестов</span>
                             <span title="Задачи">💻 {{ course.course_data.challenges_count or 0 }} задач</span>
                             <span title="Записались на курс">👥 {{ course.course_data.learners_count or 0 }} чел.</span>
+                            {% if course.course_data.readiness is not none %}<span title="Готовность курса">📋 {{ (course.course_data.readiness * 100) | round(0) | int }}% готовности</span>{% endif %}
                         </div>
 
                         <div class="mt-auto">
@@ -216,6 +217,12 @@
                             {% endif %}
                         </div>
 
+                        {% if course.is_purchased and course.purchase_amount is not none %}
+                        <div class="mt-2 text-[11px] text-gray-500 flex justify-between">
+                            <span>Цена на момент покупки:</span>
+                            <span class="font-semibold text-gray-700">{{ course.purchase_amount|money }} {{ course.currency or 'RUB' }}</span>
+                        </div>
+                        {% endif %}
                         {% if course.course_data.is_paid and course.price is not none %}
                         <div class="mt-2 text-[11px] text-gray-500 flex justify-between">
                             <span>Текущая цена:</span>
