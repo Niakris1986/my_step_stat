@@ -117,6 +117,7 @@
                         {{ filter_cb('is_favorite', 'true', 'В избранном', params.is_favorite == True) }}
                         {{ filter_cb('with_certificate', 'true', 'С сертификатом', params.with_certificate == True) }}
                         {{ filter_cb('with_certificate', 'false', 'Без сертификата', params.with_certificate == False) }}
+                        {{ filter_cb('awaiting_cert', 'true', 'Ожидают сертификата', params.awaiting_cert == True) }}
                         {{ filter_cb('passed_no_cert', 'true', 'Завершённые без сертификата', params.passed_no_cert == True) }}
                         {{ filter_cb('draft_or_closed', 'true', 'Черновики и закрытые', params.draft_or_closed == True) }}
                     </div>
