@@ -146,7 +146,8 @@
                     <input type="hidden" name="q" value="{{ params.q }}">
                     {% endif %}
 
-                    <a href="/" class="block w-full text-center text-sm text-blue-600 hover:underline mt-4">Сбросить всё</a>
+                    <a href="/" onclick="event.preventDefault(); window.location.href = '/?_r=' + Date.now();"
+                       class="block w-full text-center text-sm text-blue-600 hover:underline mt-4">Сбросить всё</a>
                 </form>
             </div>
         </aside>
@@ -291,6 +292,20 @@
     </div>
 
     <script>
+        // Registering an unload listener makes this page ineligible for bfcache
+        // in most browsers (Chrome, Firefox, Safari). This ensures the browser
+        // always makes a fresh server request on navigation.
+        window.addEventListener('unload', function() {});
+
+        // Force reload if page is restored from bfcache (back/forward cache).
+        // Without this, the browser shows a frozen snapshot and filter form
+        // submits stale values, making the first filter after "Reset all" appear broken.
+        window.addEventListener('pageshow', function(e) {
+            if (e.persisted) {
+                window.location.reload();
+            }
+        });
+
         function clearSearch() {
             const input = document.getElementById('search-input');
             input.value = '';
