@@ -120,6 +120,7 @@
                         {{ filter_cb('with_certificate', 'true', 'С сертификатом', params.with_certificate == True) }}
                         {{ filter_cb('with_certificate', 'false', 'Без сертификата', params.with_certificate == False) }}
                         {{ filter_cb('has_certificate', 'true', 'Сертификат получен', params.has_certificate == True) }}
+                        {{ filter_cb('no_certificate', 'true', 'Сертификат не получен', params.no_certificate == True) }}
                         {{ filter_cb('awaiting_cert', 'true', 'Ожидают сертификата', params.awaiting_cert == True) }}
                         {{ filter_cb('passed_no_cert', 'true', 'Завершённые (100%)', params.passed_no_cert == True) }}
                         {{ filter_cb('not_completed', 'true', 'Не завершённые', params.not_completed == True) }}
