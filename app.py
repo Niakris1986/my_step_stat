@@ -9,13 +9,16 @@ import logging
 import shutil
 import threading
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Optional
 
 from fastapi import BackgroundTasks, FastAPI, File, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 import stepik_debug
+from filters import apply_filters, sort_courses, SORT_MAP
+from stats import build_purchase_stats
+from utils import format_money, to_bool
 
 # ------------------------------------------------------------
 # CONFIG / CONSTANTS
@@ -42,39 +45,6 @@ INDEX_TEMPLATE = "index.html"
 DEFAULT_SORT = "created"
 DEFAULT_ORDER = "desc"
 
-# Поля курса (в course_data), доступные для сортировки.
-SORT_MAP = {
-    "created": "course_data.create_date",
-    "updated": "course_data.update_date",
-    "published": "course_data.became_published_at",
-    "learners": "course_data.learners_count",
-    "title": "title",
-    "score": "course_data.readiness",
-    "progress": "progress.percent",
-    "purchase_amount": "purchase_amount",
-    "purchase_date": "purchase_date",
-    "difficulty": "course_data.difficulty",
-    "quizzes": "course_data.quizzes_count",
-    "challenges": "course_data.challenges_count",
-}
-
-# Порядок значений сложности для сортировки (None → 0, easy → 1, ...).
-_DIFFICULTY_ORDER = {"easy": 1, "normal": 2, "hard": 3}
-
-# Ключи сортировки, для которых пустое значение трактуется как 0 (числовые).
-NUMERIC_SORT_KEYS = (
-    "learners_count",
-    "score",
-    "percent",
-    "readiness",
-    "purchase_amount",
-    "quizzes_count",
-    "challenges_count",
-)
-
-_TRUE_VALUES = {"true", "1", "yes"}
-_FALSE_VALUES = {"false", "0", "no"}
-
 
 # ------------------------------------------------------------
 # APP / TEMPLATES
@@ -96,18 +66,6 @@ async def add_no_store_header(request: Request, call_next):
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
     return response
-
-
-def format_money(value: Any) -> Any:
-    """Форматирует число: 3078.0 -> '3 078', 450.5 -> '450,50'."""
-    try:
-        num = float(value)
-    except (TypeError, ValueError):
-        return value
-
-    if num == int(num):
-        return f"{int(num):,}".replace(",", " ")
-    return f"{num:,.2f}".replace(",", " ").replace(".", ",")
 
 
 templates.env.filters["money"] = format_money
@@ -225,235 +183,9 @@ def load_courses() -> list:
         return _courses_cache or []
 
 
-def get_nested_value(obj: Any, path: str) -> Any:
-    """Безопасно получает значение из вложенного словаря по пути 'key1.key2'."""
-    val = obj
-    for part in path.split("."):
-        if not isinstance(val, dict):
-            return None
-        val = val.get(part)
-    return val
-
-
 # ------------------------------------------------------------
 # PARAMS / FILTERING
 # ------------------------------------------------------------
-def to_bool(value: Optional[str]) -> Optional[bool]:
-    """Преобразует строковый параметр в bool (или None)."""
-    if not value:
-        return None
-    v = str(value).lower()
-    if v in _TRUE_VALUES:
-        return True
-    if v in _FALSE_VALUES:
-        return False
-    return None
-
-
-def text_matches_query(text: Optional[str], query_words: list) -> bool:
-    """Проверяет, что каждое слово запроса является префиксом какого-либо слова текста."""
-    if not text:
-        return False
-
-    words = text.lower().split()
-    for qw in query_words:
-        if not any(tw.startswith(qw) for tw in words):
-            return False
-    return True
-
-
-def course_matches_query(course: dict, query_words: list) -> bool:
-    """Курс подходит, если запрос совпал по названию, описанию или автору."""
-    return (
-        text_matches_query(course.get("title"), query_words)
-        or text_matches_query(course.get("summary"), query_words)
-        or text_matches_query(course.get("owner_name"), query_words)
-    )
-
-
-def apply_filters(
-    courses: list,
-    *,
-    q: Optional[str],
-    is_paid: Optional[bool],
-    is_archived: Optional[bool],
-    is_favorite: Optional[bool],
-    is_purchased: Optional[bool],
-    with_certificate: Optional[bool],
-    language: Optional[str],
-    unbought_paid: Optional[bool],
-    difficulty: Optional[str],
-    high_progress: Optional[bool],
-    draft_or_closed: Optional[bool],
-    passed_no_cert: Optional[bool],
-    awaiting_cert: Optional[bool],
-    has_certificate: Optional[bool],
-    no_certificate: Optional[bool],
-    not_completed: Optional[bool],
-) -> list:
-    """Применяет все фильтры к списку курсов."""
-    filtered = courses
-
-    if q:
-        query_words = q.lower().split()
-        filtered = [c for c in filtered if course_matches_query(c, query_words)]
-
-    # Булевы фильтры по course_data.
-    data_flags = (
-        ("is_paid", is_paid),
-        ("is_archived", is_archived),
-        ("is_favorite", is_favorite),
-        ("with_certificate", with_certificate),
-    )
-    for flag_name, flag_value in data_flags:
-        if flag_value is not None:
-            filtered = [
-                c for c in filtered
-                if c.get("course_data", {}).get(flag_name) == flag_value
-            ]
-
-    # Флаг покупки лежит в корне записи курса.
-    if is_purchased is not None:
-        filtered = [c for c in filtered if c.get("is_purchased") == is_purchased]
-
-    # Фильтр: не купленные курсы (любые — платные и бесплатные).
-    if unbought_paid:
-        filtered = [
-            c for c in filtered
-            if not c.get("is_purchased")
-        ]
-
-    if language:
-        filtered = [
-            c for c in filtered
-            if c.get("course_data", {}).get("language") == language
-        ]
-
-    # Фильтр: курсы с прогрессом прохождения от 70%.
-    if high_progress:
-        filtered = [
-            c for c in filtered
-            if (c.get("progress") or {}).get("percent", 0) >= 70
-        ]
-
-    # "none" в URL соответствует курсам без уровня сложности (difficulty=None).
-    if difficulty is not None:
-        target = None if difficulty == "none" else difficulty
-        filtered = [
-            c for c in filtered
-            if c.get("course_data", {}).get("difficulty") == target
-        ]
-
-    # Ожидают сертификата: порог достигнут, курс выдаёт сертификаты, но cert_link пуст.
-    if awaiting_cert:
-        def _awaiting(c: dict) -> bool:
-            cd = c.get("course_data", {})
-            if not cd.get("with_certificate") or cd.get("certificate_link"):
-                return False
-            prog = c.get("progress") or {}
-            if prog.get("is_passed"):
-                return True
-            threshold = cd.get("certificate_regular_threshold")
-            score = prog.get("score") or 0
-            return bool(threshold and score >= threshold)
-        filtered = [c for c in filtered if _awaiting(c)]
-
-    # Сертификат не получен: certificate_link пустой.
-    if no_certificate:
-        filtered = [
-            c for c in filtered
-            if not c.get("course_data", {}).get("certificate_link")
-        ]
-
-    # Сертификат получен: certificate_link заполнен (данные последней синхронизации).
-    if has_certificate:
-        filtered = [
-            c for c in filtered
-            if c.get("course_data", {}).get("certificate_link")
-        ]
-
-    # Не завершённые: прогресс менее 100%.
-    if not_completed:
-        filtered = [
-            c for c in filtered
-            if (c.get("progress") or {}).get("percent", 0) < 100
-        ]
-
-    # Завершённые: курсы, пройденные на 100%.
-    if passed_no_cert:
-        filtered = [
-            c for c in filtered
-            if (c.get("progress") or {}).get("percent", 0) >= 100
-        ]
-
-    # Черновики (is_public=False) и/или закрытые (is_enabled=False).
-    if draft_or_closed:
-        filtered = [
-            c for c in filtered
-            if not c.get("course_data", {}).get("is_public", True)
-            or not c.get("course_data", {}).get("is_enabled", True)
-        ]
-
-    return filtered
-
-# ------------------------------------------------------------
-# SORTING
-# ------------------------------------------------------------
-def _make_sort_key(key_path: str) -> Callable[[dict], Any]:
-    """Создаёт функцию-ключ сортировки для указанного пути."""
-    is_numeric = any(x in key_path for x in NUMERIC_SORT_KEYS)
-    is_difficulty = key_path == "course_data.difficulty"
-
-    def sort_key(item: dict) -> Any:
-        val = get_nested_value(item, key_path)
-        if is_difficulty:
-            return _DIFFICULTY_ORDER.get(val, 0)
-        if val is None:
-            return 0 if is_numeric else ""
-        return val
-
-    return sort_key
-
-
-def sort_courses(courses: list, sort: str, order: str) -> list:
-    """Сортирует курсы по выбранному полю и направлению."""
-    key_path = SORT_MAP.get(sort, SORT_MAP[DEFAULT_SORT])
-    return sorted(courses, key=_make_sort_key(key_path), reverse=(order == "desc"))
-
-
-# ------------------------------------------------------------
-# PURCHASE STATS
-# ------------------------------------------------------------
-def _to_float(value: Any) -> float:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def build_purchase_stats(all_courses: list) -> dict:
-    """Считает статистику покупок по всем курсам (не по отфильтрованным)."""
-    purchased = [c for c in all_courses if c.get("is_purchased")]
-
-    # "Без промокода" = сумма текущих прайс-цен купленных курсов.
-    full_price_total = round(sum(_to_float(c.get("price")) for c in purchased), 2)
-    paid_total = round(sum(c.get("purchase_amount") or 0 for c in purchased), 2)
-
-    # Платные, но не купленные — сумма их текущих цен.
-    not_bought = [
-        c for c in all_courses
-        if c.get("course_data", {}).get("is_paid") and not c.get("is_purchased")
-    ]
-    not_bought_total = round(sum(_to_float(c.get("price")) for c in not_bought), 2)
-
-    return {
-        "count": len(purchased),
-        "total_amount": paid_total,
-        "full_price_amount": full_price_total,
-        "saved_amount": round(full_price_total - paid_total, 2),
-        "with_promo": sum(1 for c in purchased if c.get("purchase_promo_code")),
-        "not_bought_total": not_bought_total,
-    }
 
 
 # ------------------------------------------------------------

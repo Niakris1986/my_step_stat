@@ -1,0 +1,184 @@
+"""Фильтрация и сортировка курсов."""
+
+from typing import Any, Callable, Optional
+
+from utils import course_matches_query, get_nested_value
+
+
+# Поля курса (в course_data), доступные для сортировки.
+SORT_MAP = {
+    "created": "course_data.create_date",
+    "updated": "course_data.update_date",
+    "published": "course_data.became_published_at",
+    "learners": "course_data.learners_count",
+    "title": "title",
+    "score": "course_data.readiness",
+    "progress": "progress.percent",
+    "purchase_amount": "purchase_amount",
+    "purchase_date": "purchase_date",
+    "difficulty": "course_data.difficulty",
+    "quizzes": "course_data.quizzes_count",
+    "challenges": "course_data.challenges_count",
+}
+
+# Порядок значений сложности для сортировки (None → 0, easy → 1, ...).
+_DIFFICULTY_ORDER = {"easy": 1, "normal": 2, "hard": 3}
+
+# Ключи сортировки, для которых пустое значение трактуется как 0 (числовые).
+NUMERIC_SORT_KEYS = (
+    "learners_count",
+    "score",
+    "percent",
+    "readiness",
+    "purchase_amount",
+    "quizzes_count",
+    "challenges_count",
+)
+
+
+def apply_filters(
+    courses: list,
+    *,
+    q: Optional[str],
+    is_paid: Optional[bool],
+    is_archived: Optional[bool],
+    is_favorite: Optional[bool],
+    is_purchased: Optional[bool],
+    with_certificate: Optional[bool],
+    language: Optional[str],
+    unbought_paid: Optional[bool],
+    difficulty: Optional[str],
+    high_progress: Optional[bool],
+    draft_or_closed: Optional[bool],
+    passed_no_cert: Optional[bool],
+    awaiting_cert: Optional[bool],
+    has_certificate: Optional[bool],
+    no_certificate: Optional[bool],
+    not_completed: Optional[bool],
+) -> list:
+    """Применяет все фильтры к списку курсов."""
+    filtered = courses
+
+    if q:
+        query_words = q.lower().split()
+        filtered = [c for c in filtered if course_matches_query(c, query_words)]
+
+    # Булевы фильтры по course_data.
+    data_flags = (
+        ("is_paid", is_paid),
+        ("is_archived", is_archived),
+        ("is_favorite", is_favorite),
+        ("with_certificate", with_certificate),
+    )
+    for flag_name, flag_value in data_flags:
+        if flag_value is not None:
+            filtered = [
+                c for c in filtered
+                if c.get("course_data", {}).get(flag_name) == flag_value
+            ]
+
+    # Флаг покупки лежит в корне записи курса.
+    if is_purchased is not None:
+        filtered = [c for c in filtered if c.get("is_purchased") == is_purchased]
+
+    # Фильтр: не купленные курсы (любые — платные и бесплатные).
+    if unbought_paid:
+        filtered = [
+            c for c in filtered
+            if not c.get("is_purchased")
+        ]
+
+    if language:
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("language") == language
+        ]
+
+    # Фильтр: курсы с прогрессом прохождения от 70%.
+    if high_progress:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("percent", 0) >= 70
+        ]
+
+    # "none" в URL соответствует курсам без уровня сложности (difficulty=None).
+    if difficulty is not None:
+        target = None if difficulty == "none" else difficulty
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("difficulty") == target
+        ]
+
+    # Ожидают сертификата: порог достигнут, курс выдаёт сертификаты, но cert_link пуст.
+    if awaiting_cert:
+        def _awaiting(c: dict) -> bool:
+            cd = c.get("course_data", {})
+            if not cd.get("with_certificate") or cd.get("certificate_link"):
+                return False
+            prog = c.get("progress") or {}
+            if prog.get("is_passed"):
+                return True
+            threshold = cd.get("certificate_regular_threshold")
+            score = prog.get("score") or 0
+            return bool(threshold and score >= threshold)
+        filtered = [c for c in filtered if _awaiting(c)]
+
+    # Сертификат не получен: certificate_link пустой.
+    if no_certificate:
+        filtered = [
+            c for c in filtered
+            if not c.get("course_data", {}).get("certificate_link")
+        ]
+
+    # Сертификат получен: certificate_link заполнен (данные последней синхронизации).
+    if has_certificate:
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("certificate_link")
+        ]
+
+    # Не завершённые: прогресс менее 100%.
+    if not_completed:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("percent", 0) < 100
+        ]
+
+    # Завершённые: курсы, пройденные на 100%.
+    if passed_no_cert:
+        filtered = [
+            c for c in filtered
+            if (c.get("progress") or {}).get("percent", 0) >= 100
+        ]
+
+    # Черновики (is_public=False) и/или закрытые (is_enabled=False).
+    if draft_or_closed:
+        filtered = [
+            c for c in filtered
+            if not c.get("course_data", {}).get("is_public", True)
+            or not c.get("course_data", {}).get("is_enabled", True)
+        ]
+
+    return filtered
+
+
+def _make_sort_key(key_path: str) -> Callable[[dict], Any]:
+    """Создаёт функцию-ключ сортировки для указанного пути."""
+    is_numeric = any(x in key_path for x in NUMERIC_SORT_KEYS)
+    is_difficulty = key_path == "course_data.difficulty"
+
+    def sort_key(item: dict) -> Any:
+        val = get_nested_value(item, key_path)
+        if is_difficulty:
+            return _DIFFICULTY_ORDER.get(val, 0)
+        if val is None:
+            return 0 if is_numeric else ""
+        return val
+
+    return sort_key
+
+
+def sort_courses(courses: list, sort: str, order: str) -> list:
+    """Сортирует курсы по выбранному полю и направлению."""
+    key_path = SORT_MAP.get(sort, SORT_MAP["created"])
+    return sorted(courses, key=_make_sort_key(key_path), reverse=(order == "desc"))
