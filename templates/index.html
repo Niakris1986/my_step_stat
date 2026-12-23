@@ -75,8 +75,8 @@
                     <div class="flex justify-between"><span>Без промокода:</span><span class="font-bold">{{ purchase_stats.full_price_amount|money }} ₽</span></div>
                     <div class="flex justify-between text-green-700"><span>Экономия:</span><span class="font-bold">{{ purchase_stats.saved_amount|money }} ₽</span></div>
                     <div class="flex justify-between"><span>С промокодом:</span><span class="font-bold">{{ purchase_stats.with_promo }}</span></div>
-                    <div class="flex justify-between text-green-700"><span>Сэкономлено на step-stat.ru:</span><span class="font-bold">{{ purchase_stats.not_bought_total|money }} ₽</span></div>
-                    <div class="flex justify-between text-green-800 font-bold border-t border-purple-100 pt-1 mt-1"><span>Итоговая экономия:</span><span>{{ (purchase_stats.saved_amount + purchase_stats.not_bought_total)|money }} ₽</span></div>
+                    <div class="flex justify-between items-start gap-1 text-green-700"><span class="shrink-0 leading-tight">Сэкономлено на<br>step-stat.ru:</span><span class="font-bold whitespace-nowrap">{{ purchase_stats.not_bought_total|money }} ₽</span></div>
+                    <div class="flex justify-between items-center text-green-800 font-bold border-t border-purple-100 pt-1 mt-1"><span>Итоговая экономия:</span><span class="whitespace-nowrap">{{ (purchase_stats.saved_amount + purchase_stats.not_bought_total)|money }} ₽</span></div>
                     <div class="mt-1 pt-1 border-t border-purple-100 text-[10px] text-purple-500 leading-tight">
                         «Без промокода» — по текущим ценам курсов
                     </div>
