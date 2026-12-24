@@ -26,6 +26,10 @@ check_*.py
 inspect_*.py
 reproduce_*.py
 
+# Постоянные тесты в tests/ — разрешены
+!tests/
+!tests/*.py
+
 # Downloaded personal data
 купленные_курсы_Stepik/
 receipts/
