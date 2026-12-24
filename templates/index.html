@@ -163,7 +163,7 @@
                 {% for course in courses %}
                 <div class="course-card bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col">
                     <img src="{{ course.course_data.cover or 'https://stepik.org/static/images/default_course_cover.png' }}" 
-                         alt="{{ course.title }}" class="h-32 w-full object-cover">
+                         alt="{{ course.title }}" class="h-32 w-full object-cover" loading="lazy">
                     <div class="p-4 flex-grow">
                         <div class="flex flex-wrap items-center gap-1 mb-2">
                             {{ badge('Бесплатно' if not course.course_data.is_paid else 'Платно', 'bg-green-100 text-green-700' if not course.course_data.is_paid else 'bg-blue-100 text-blue-700') }}
