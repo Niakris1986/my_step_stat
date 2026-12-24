@@ -11,8 +11,9 @@ import threading
 from pathlib import Path
 from typing import Optional
 
-from fastapi import BackgroundTasks, FastAPI, File, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import stepik_debug
@@ -35,6 +36,12 @@ BASE_DIR = Path(__file__).parent
 RECEIPTS_DIR = BASE_DIR / "receipts"
 RECEIPTS_DIR.mkdir(exist_ok=True)
 
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(exist_ok=True)
+
+# Максимальный размер загружаемого чека (10 МБ).
+MAX_RECEIPT_SIZE = 10 * 1024 * 1024
+
 # Канонический файл с курсами. Именно в него пишет stepik_debug.save_json().
 COURSES_FILE = BASE_DIR / "my_courses.json"
 # Резервный файл, который save_json() использует только если не удалось
@@ -50,6 +57,7 @@ DEFAULT_ORDER = "desc"
 # APP / TEMPLATES
 # ------------------------------------------------------------
 app = FastAPI(title="My Stepik Courses")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
@@ -308,7 +316,7 @@ def _release_sync() -> None:
         _sync_running = False
 
 
-@app.get("/sync")
+@app.post("/sync")
 async def sync_courses(background_tasks: BackgroundTasks):
     """Запускает синхронизацию данных Stepik в фоне."""
 
@@ -340,9 +348,20 @@ async def sync_courses(background_tasks: BackgroundTasks):
 @app.post("/receipts/{course_id}/upload")
 async def upload_receipt(course_id: int, file: UploadFile = File(...)):
     """Сохраняет PDF-чек для курса."""
+    if file.content_type not in ("application/pdf", "application/octet-stream"):
+        raise HTTPException(status_code=400, detail="Только PDF-файлы разрешены")
+
+    content = await file.read()
+    if len(content) > MAX_RECEIPT_SIZE:
+        raise HTTPException(status_code=400, detail="Файл превышает 10 МБ")
+
+    # Дополнительная проверка по сигнатуре PDF (%PDF-)
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Файл не является корректным PDF")
+
     receipt_path = RECEIPTS_DIR / f"{course_id}.pdf"
     with open(receipt_path, "wb") as f:
-        shutil.copyfileobj(file.file, f)
+        f.write(content)
     return RedirectResponse(url="/?message=Receipt+uploaded", status_code=303)
 
 
@@ -362,4 +381,4 @@ async def download_receipt(course_id: int):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8002)
+    uvicorn.run(app, host="127.0.0.1", port=8002)

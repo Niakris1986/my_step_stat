@@ -33,3 +33,6 @@ reproduce_*.py
 # Downloaded personal data
 купленные_курсы_Stepik/
 receipts/
+
+# Локальные статические файлы (Tailwind и пр. — скачиваются при установке)
+static/

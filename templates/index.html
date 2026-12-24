@@ -13,7 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Stepik Courses</title>
     <link rel="icon" href="data:,">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/tailwind.js"></script>
     <style>
         .filter-section { border-bottom: 1px solid #e5e7eb; padding: 10px 0; }
         .course-card:hover { transform: translateY(-2px); transition: all 0.2s; }
@@ -41,7 +41,9 @@
             </div>
             <div class="flex items-center gap-4">
                 <span class="text-sm text-gray-500">Найдено: <strong>{{ found }}</strong> / {{ total }}</span>
-                <a href="/sync" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium">Синхронизировать</a>
+                <form method="post" action="/sync">
+                    <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium">Синхронизировать</button>
+                </form>
             </div>
         </div>
     </nav>

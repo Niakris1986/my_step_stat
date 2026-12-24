@@ -71,7 +71,7 @@ python app.py
 Или через uvicorn напрямую:
 
 ```bash
-uvicorn app:app --host 0.0.0.0 --port 8002
+uvicorn app:app --host 127.0.0.1 --port 8002
 ```
 
 Открыть в браузере: [http://localhost:8002](http://localhost:8002)
@@ -133,7 +133,7 @@ receipts/             — PDF-чеки купленных курсов (созд
 
 ```powershell
 Start-Process -FilePath ".venv\Scripts\python.exe" `
-  -ArgumentList "-m uvicorn app:app --host 0.0.0.0 --port 8002" `
+  -ArgumentList "-m uvicorn app:app --host 127.0.0.1 --port 8002" `
   -RedirectStandardOutput "server.out" `
   -RedirectStandardError "server.err" `
   -NoNewWindow
