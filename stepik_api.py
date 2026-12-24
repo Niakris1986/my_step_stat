@@ -83,6 +83,8 @@ REQUEST_TIMEOUT = 60
 
 USE_CACHE = True
 PAYMENTS_CACHE_TTL = 0
+# 0 = всегда перекачивать подписки (рекомендуется: новые бесплатные курсы сразу видны).
+SUBSCRIPTIONS_CACHE_TTL = 0
 
 local = threading.local()
 
@@ -398,23 +400,31 @@ def get_all_subscriptions(token, user_id):
         cached = load_json(SUBSCRIPTIONS_FILE)
 
         if cached and isinstance(cached, dict) and cached.get("user_id") == user_id:
-            subscriptions = cached["subscriptions"]
+            fetched_at = float(cached.get("fetched_at") or 0)
+            age = time.time() - fetched_at
 
-            has_progress_data = any(item.get("progress") for item in subscriptions)
+            if age < SUBSCRIPTIONS_CACHE_TTL:
+                subscriptions = cached["subscriptions"]
+                has_progress_data = any(item.get("progress") for item in subscriptions)
 
-            if has_progress_data and all(
-                item.get("user") == user_id
-                for item in subscriptions
-            ):
-                print(
-                    f"Loaded {len(subscriptions)} subscriptions from cache"
-                )
-                return subscriptions
-            else:
-                if not has_progress_data:
-                    print("Subscription cache missing progress data; refreshing")
+                if has_progress_data and all(
+                    item.get("user") == user_id
+                    for item in subscriptions
+                ):
+                    print(
+                        f"Loaded {len(subscriptions)} subscriptions from cache "
+                        f"(age {int(age)}s)"
+                    )
+                    return subscriptions
                 else:
-                    print("Subscription cache user mismatch; refreshing")
+                    if not has_progress_data:
+                        print("Subscription cache missing progress data; refreshing")
+                    else:
+                        print("Subscription cache user mismatch; refreshing")
+            else:
+                print(
+                    f"Subscriptions cache is stale (age {int(age)}s); refreshing"
+                )
         else:
             print("Subscription cache invalid or empty; refreshing")
 
@@ -422,6 +432,7 @@ def get_all_subscriptions(token, user_id):
 
     save_json(SUBSCRIPTIONS_FILE, {
         "user_id": user_id,
+        "fetched_at": time.time(),
         "subscriptions": subscriptions
     })
 
