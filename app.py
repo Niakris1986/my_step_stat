@@ -247,8 +247,11 @@ async def index(
     has_certificate: Optional[str] = None,
     no_certificate: Optional[str] = None,
     not_completed: Optional[str] = None,
+    personally_done: Optional[str] = None,
+    personally_not_done: Optional[str] = None,
 ):
     all_courses = load_courses()
+    completions_set = load_completions()
 
     params = {
         "sort": sort,
@@ -269,6 +272,8 @@ async def index(
         "has_certificate": to_bool(has_certificate),
         "no_certificate": to_bool(no_certificate),
         "not_completed": to_bool(not_completed),
+        "personally_done": to_bool(personally_done),
+        "personally_not_done": to_bool(personally_not_done),
         "q": q,
     }
 
@@ -291,6 +296,9 @@ async def index(
         has_certificate=params["has_certificate"],
         no_certificate=params["no_certificate"],
         not_completed=params["not_completed"],
+        personally_done=params["personally_done"],
+        personally_not_done=params["personally_not_done"],
+        completions=completions_set,
     )
 
     purchase_stats = build_purchase_stats(all_courses)
@@ -303,7 +311,6 @@ async def index(
     })
 
     receipts_set = {int(p.stem) for p in RECEIPTS_DIR.glob("*.pdf")}
-    completions_set = load_completions()
 
     return templates.TemplateResponse(
         request=request,

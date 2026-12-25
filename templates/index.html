@@ -128,6 +128,8 @@
                         {{ filter_cb('not_completed', 'true', 'Не завершённые', params.not_completed == True) }}
                         {{ filter_cb('draft_or_closed', 'true', 'Черновики и закрытые', params.draft_or_closed == True) }}
                         {{ filter_cb('is_open', 'true', 'Открытые', params.is_open == True) }}
+                        {{ filter_cb('personally_done', 'true', '✓ Done', params.personally_done == True) }}
+                        {{ filter_cb('personally_not_done', 'true', '✗ Not Done', params.personally_not_done == True) }}
                     </div>
 
                     <!-- Сложность -->

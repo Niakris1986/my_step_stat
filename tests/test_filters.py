@@ -68,6 +68,7 @@ def _apply(**kwargs):
         unbought_paid=None, difficulty=None, high_progress=None,
         draft_or_closed=None, is_open=None, passed_no_cert=None, awaiting_cert=None,
         has_certificate=None, no_certificate=None, not_completed=None,
+        personally_done=None, personally_not_done=None, completions=set(),
     )
     defaults.update(kwargs)
     return defaults
@@ -329,3 +330,55 @@ class TestSortCourses:
         courses = self._make_courses()
         result = sort_courses(courses, "nonexistent", "asc")
         assert len(result) == len(courses)
+
+
+# ------------------------------------------------------------
+# Личные отметки Done / Not Done
+# ------------------------------------------------------------
+class TestPersonallyDone:
+    def _courses(self):
+        return [
+            _course(title="A"),
+            _course(title="B"),
+            _course(title="C"),
+        ]
+
+    def _with_ids(self):
+        courses = self._courses()
+        for i, c in enumerate(courses, start=1):
+            c["id"] = i
+        return courses
+
+    def test_personally_done_shows_only_marked(self):
+        courses = self._with_ids()
+        completions = {1, 3}
+        result = apply_filters(courses, **_apply(personally_done=True, completions=completions))
+        assert len(result) == 2
+        assert {c["id"] for c in result} == {1, 3}
+
+    def test_personally_not_done_shows_only_unmarked(self):
+        courses = self._with_ids()
+        completions = {1, 3}
+        result = apply_filters(courses, **_apply(personally_not_done=True, completions=completions))
+        assert len(result) == 1
+        assert result[0]["id"] == 2
+
+    def test_done_and_not_done_are_antagonists(self):
+        courses = self._with_ids()
+        completions = {1}
+        done = apply_filters(courses, **_apply(personally_done=True, completions=completions))
+        not_done = apply_filters(courses, **_apply(personally_not_done=True, completions=completions))
+        assert len(done) + len(not_done) == len(courses)
+        done_ids = {c["id"] for c in done}
+        not_done_ids = {c["id"] for c in not_done}
+        assert done_ids.isdisjoint(not_done_ids)
+
+    def test_empty_completions_all_not_done(self):
+        courses = self._with_ids()
+        result = apply_filters(courses, **_apply(personally_not_done=True, completions=set()))
+        assert len(result) == len(courses)
+
+    def test_empty_completions_none_done(self):
+        courses = self._with_ids()
+        result = apply_filters(courses, **_apply(personally_done=True, completions=set()))
+        assert result == []

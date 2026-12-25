@@ -56,6 +56,9 @@ def apply_filters(
     has_certificate: Optional[bool],
     no_certificate: Optional[bool],
     not_completed: Optional[bool],
+    personally_done: Optional[bool],
+    personally_not_done: Optional[bool],
+    completions: set,
 ) -> list:
     """Применяет все фильтры к списку курсов."""
     filtered = courses
@@ -159,6 +162,14 @@ def apply_filters(
             if c.get("course_data", {}).get("is_public", True)
             and c.get("course_data", {}).get("is_enabled", True)
         ]
+
+    # Done: лично отмеченные как пройденные.
+    if personally_done:
+        filtered = [c for c in filtered if c.get("id") in completions]
+
+    # Not Done: лично не отмеченные.
+    if personally_not_done:
+        filtered = [c for c in filtered if c.get("id") not in completions]
 
     # Черновики (is_public=False) и/или закрытые (is_enabled=False).
     if draft_or_closed:
