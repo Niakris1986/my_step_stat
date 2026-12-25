@@ -165,8 +165,17 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {% for course in courses %}
                 <div class="course-card bg-white rounded-xl shadow-sm border overflow-hidden flex flex-col">
-                    <img src="{{ course.course_data.cover or 'https://stepik.org/static/images/default_course_cover.png' }}" 
-                         alt="{{ course.title }}" class="h-32 w-full object-cover" loading="lazy">
+                    <div class="relative">
+                        <img src="{{ course.course_data.cover or 'https://stepik.org/static/images/default_course_cover.png' }}" 
+                             alt="{{ course.title }}" class="h-32 w-full object-cover" loading="lazy">
+                        <form method="post" action="/courses/{{ course.id }}/toggle-complete" class="absolute top-2 right-2">
+                            <button type="submit" title="{% if course.id in completions_set %}Снять отметку «пройден»{% else %}Отметить как пройденный{% endif %}"
+                                class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shadow
+                                       {% if course.id in completions_set %}bg-green-500 text-white hover:bg-green-600{% else %}bg-white text-gray-400 hover:bg-green-100 border border-gray-300{% endif %}">
+                                ✓
+                            </button>
+                        </form>
+                    </div>
                     <div class="p-4 flex-grow">
                         <div class="flex flex-wrap items-center gap-1 mb-2">
                             {{ badge('Бесплатно' if not course.course_data.is_paid else 'Платно', 'bg-green-100 text-green-700' if not course.course_data.is_paid else 'bg-blue-100 text-blue-700') }}

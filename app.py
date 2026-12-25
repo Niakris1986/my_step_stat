@@ -48,6 +48,9 @@ COURSES_FILE = BASE_DIR / "my_courses.json"
 # записать основной. Читаем его лишь как fallback — с предупреждением в лог.
 FALLBACK_COURSES_FILE = BASE_DIR / "my_courses.json.new"
 
+# Файл для личных отметок «курс пройден» (независимо от API Stepik).
+COMPLETIONS_FILE = BASE_DIR / "my_completions.json"
+
 INDEX_TEMPLATE = "index.html"
 DEFAULT_SORT = "created"
 DEFAULT_ORDER = "desc"
@@ -192,6 +195,28 @@ def load_courses() -> list:
 
 
 # ------------------------------------------------------------
+# PERSONAL COMPLETIONS
+# ------------------------------------------------------------
+def load_completions() -> set:
+    """Загружает множество ID курсов, отмеченных пользователем как пройденные."""
+    if COMPLETIONS_FILE.exists():
+        try:
+            data = json.loads(COMPLETIONS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return set(data)
+        except Exception as e:
+            logger.error("Error loading completions: %s", e)
+    return set()
+
+
+def save_completions(completions: set) -> None:
+    """Сохраняет множество ID курсов в файл."""
+    content = json.dumps(sorted(completions), ensure_ascii=False, indent=2)
+    with open(COMPLETIONS_FILE, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+# ------------------------------------------------------------
 # PARAMS / FILTERING
 # ------------------------------------------------------------
 
@@ -278,6 +303,7 @@ async def index(
     })
 
     receipts_set = {int(p.stem) for p in RECEIPTS_DIR.glob("*.pdf")}
+    completions_set = load_completions()
 
     return templates.TemplateResponse(
         request=request,
@@ -290,6 +316,7 @@ async def index(
             "purchase_stats": purchase_stats,
             "message": message,
             "receipts_set": receipts_set,
+            "completions_set": completions_set,
             "params": params,
         },
     )
@@ -346,6 +373,20 @@ async def sync_courses(background_tasks: BackgroundTasks):
 
     background_tasks.add_task(run_sync)
     return RedirectResponse(url="/?message=Sync+started+in+background", status_code=303)
+
+
+@app.post("/courses/{course_id}/toggle-complete")
+async def toggle_complete(course_id: int, request: Request):
+    """Переключает личную отметку «курс пройден» для курса."""
+    completions = load_completions()
+    if course_id in completions:
+        completions.discard(course_id)
+    else:
+        completions.add(course_id)
+    save_completions(completions)
+    # Возвращаемся на страницу с теми же параметрами
+    referer = request.headers.get("referer", "/")
+    return RedirectResponse(url=referer, status_code=303)
 
 
 @app.post("/receipts/{course_id}/upload")
