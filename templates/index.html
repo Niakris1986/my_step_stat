@@ -219,8 +219,24 @@
                                 <span class="text-gray-500">Прогресс</span>
                                 <span class="font-bold text-blue-600">{{ course.progress.percent if course.progress else 0 }}%</span>
                             </div>
-                            <div class="w-full bg-gray-200 rounded-full h-1.5 mb-1">
-                                <div class="bg-blue-600 h-1.5 rounded-full" style="width: {{ course.progress.percent if course.progress else 0 }}%"></div>
+                            {% set pct = course.progress.percent if course.progress else 0 %}
+                            {% set cost = (course.progress.cost if course.progress else 0) | float %}
+                            {% set reg_thr = course.course_data.certificate_regular_threshold %}
+                            {% set dist_thr = course.course_data.certificate_distinction_threshold %}
+                            {% set reg_pos = ((reg_thr / cost * 100) | round(1)) if (cost > 0 and reg_thr) else none %}
+                            {% set dist_pos = ((dist_thr / cost * 100) | round(1)) if (cost > 0 and dist_thr) else none %}
+                            <div class="w-full bg-gray-200 rounded-full h-1.5 mb-1 relative">
+                                <div class="bg-blue-600 h-1.5 rounded-full" style="width: {{ pct }}%"></div>
+                                {% if reg_pos is not none %}
+                                <div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white border-2 border-yellow-400 z-10"
+                                     style="left: calc({{ reg_pos }}% - 4px)"
+                                     title="Порог обычного сертификата: {{ reg_thr }} / {{ cost | int }} баллов ({{ reg_pos }}%)"></div>
+                                {% endif %}
+                                {% if dist_pos is not none %}
+                                <div class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white border-2 border-purple-500 z-10"
+                                     style="left: calc({{ dist_pos }}% - 4px)"
+                                     title="Порог сертификата с отличием: {{ dist_thr }} / {{ cost | int }} баллов ({{ dist_pos }}%)"></div>
+                                {% endif %}
                             </div>
                             {% if course.progress %}
                             {% set mp = course.progress.materials_percent | default(none) %}
