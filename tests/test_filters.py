@@ -20,6 +20,8 @@ def _course(
     is_enabled=True,
     certificate_link=None,
     certificate_regular_threshold=None,
+    certificate_regular_link=None,
+    certificate_distinction_link=None,
     language="ru",
     difficulty=None,
     is_purchased=False,
@@ -46,6 +48,8 @@ def _course(
             "is_enabled": is_enabled,
             "certificate_link": certificate_link,
             "certificate_regular_threshold": certificate_regular_threshold,
+            "certificate_regular_link": certificate_regular_link,
+            "certificate_distinction_link": certificate_distinction_link,
             "language": language,
             "difficulty": difficulty,
             "readiness": 0.5,
@@ -71,7 +75,9 @@ def _apply(**kwargs):
         draft_or_closed=None, is_open=None, passed_no_cert=None, awaiting_cert=None,
         has_certificate=None, no_certificate=None, not_completed=None,
         personally_done=None, personally_not_done=None,
-        no_quizzes_no_challenges=None, completions=set(),
+        no_quizzes_no_challenges=None,
+        has_regular_cert=None, has_distinction_cert=None,
+        completions=set(),
     )
     defaults.update(kwargs)
     return defaults
@@ -427,3 +433,72 @@ class TestNoQuizzesNoChallenges:
     def test_empty_list(self):
         result = apply_filters([], **_apply(no_quizzes_no_challenges=True))
         assert result == []
+
+
+# ------------------------------------------------------------
+# Обычный сертификат / Сертификат с отличием
+# ------------------------------------------------------------
+def _cert_course(title, cert_link, score, reg_thr, dist_thr, cost=100.0):
+    """Вспомогательная фабрика для курсов с порогами сертификата."""
+    c = _course(
+        title=title,
+        certificate_link=cert_link,
+        certificate_regular_threshold=reg_thr,
+        score=score,
+        cost=cost,
+    )
+    c["course_data"]["certificate_distinction_threshold"] = dist_thr
+    return c
+
+
+class TestCertificateTypeFilters:
+    def _courses(self):
+        return [
+            # score=96 >= reg=95, < dist=105 → обычный
+            _cert_course("Regular only",   "/cert/1", score=96,   reg_thr=95,  dist_thr=105),
+            # score=2307 >= dist=2000 → с отличием
+            _cert_course("Distinction",    "/cert/2", score=2307, reg_thr=1600, dist_thr=2000),
+            # нет cert_link → ни один не применяется
+            _cert_course("No cert",        None,      score=200,  reg_thr=100,  dist_thr=150),
+            # score < reg_thr → ни один
+            _cert_course("Below reg",      "/cert/4", score=50,   reg_thr=95,  dist_thr=105),
+        ]
+
+    def test_has_regular_cert(self):
+        """Обычный: есть cert_link, score >= reg, score < dist."""
+        result = apply_filters(self._courses(), **_apply(has_regular_cert=True))
+        assert len(result) == 1
+        assert result[0]["title"] == "Regular only"
+
+    def test_has_distinction_cert(self):
+        """С отличием: есть cert_link, score >= dist."""
+        result = apply_filters(self._courses(), **_apply(has_distinction_cert=True))
+        assert len(result) == 1
+        assert result[0]["title"] == "Distinction"
+
+    def test_no_cert_link_excluded(self):
+        """Курс без cert_link не попадает ни в один фильтр."""
+        courses = [_cert_course("No cert", None, score=200, reg_thr=100, dist_thr=150)]
+        assert apply_filters(courses, **_apply(has_regular_cert=True)) == []
+        assert apply_filters(courses, **_apply(has_distinction_cert=True)) == []
+
+    def test_no_filter_returns_all(self):
+        result = apply_filters(self._courses(), **_apply())
+        assert len(result) == 4
+
+    def test_empty_list(self):
+        assert apply_filters([], **_apply(has_regular_cert=True)) == []
+        assert apply_filters([], **_apply(has_distinction_cert=True)) == []
+
+    def test_regular_and_distinction_do_not_overlap(self):
+        """Обычный и с отличием не пересекаются."""
+        courses = self._courses()
+        reg = {c["title"] for c in apply_filters(courses, **_apply(has_regular_cert=True))}
+        dist = {c["title"] for c in apply_filters(courses, **_apply(has_distinction_cert=True))}
+        assert reg.isdisjoint(dist)
+
+    def test_no_dist_threshold_treated_as_regular(self):
+        """Если dist_threshold не задан — сертификат считается обычным."""
+        c = _cert_course("No dist thr", "/cert/x", score=100, reg_thr=80, dist_thr=None)
+        assert apply_filters([c], **_apply(has_regular_cert=True)) == [c]
+        assert apply_filters([c], **_apply(has_distinction_cert=True)) == []

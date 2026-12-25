@@ -59,6 +59,8 @@ def apply_filters(
     personally_done: Optional[bool],
     personally_not_done: Optional[bool],
     no_quizzes_no_challenges: Optional[bool],
+    has_regular_cert: Optional[bool],
+    has_distinction_cert: Optional[bool],
     completions: set,
 ) -> list:
     """Применяет все фильтры к списку курсов."""
@@ -171,6 +173,32 @@ def apply_filters(
     # Not Done: лично не отмеченные.
     if personally_not_done:
         filtered = [c for c in filtered if c.get("id") not in completions]
+
+    # Получен обычный сертификат: есть cert_link, score >= reg_threshold,
+    # но score < dist_threshold (или dist_threshold не задан).
+    if has_regular_cert:
+        def _has_regular(c: dict) -> bool:
+            cd = c.get("course_data", {})
+            if not cd.get("certificate_link"):
+                return False
+            score = (c.get("progress") or {}).get("score") or 0
+            reg = cd.get("certificate_regular_threshold")
+            dist = cd.get("certificate_distinction_threshold")
+            if reg is None or score < reg:
+                return False
+            return dist is None or score < dist
+        filtered = [c for c in filtered if _has_regular(c)]
+
+    # Получен сертификат с отличием: есть cert_link, score >= dist_threshold.
+    if has_distinction_cert:
+        def _has_distinction(c: dict) -> bool:
+            cd = c.get("course_data", {})
+            if not cd.get("certificate_link"):
+                return False
+            score = (c.get("progress") or {}).get("score") or 0
+            dist = cd.get("certificate_distinction_threshold")
+            return dist is not None and score >= dist
+        filtered = [c for c in filtered if _has_distinction(c)]
 
     # 0 тестов и 0 задач: quizzes_count == 0 и challenges_count == 0.
     if no_quizzes_no_challenges:
