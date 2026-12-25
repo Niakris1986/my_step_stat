@@ -12,7 +12,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Stepik Courses</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%237c3aed'/><text x='16' y='23' text-anchor='middle' font-family='Arial,sans-serif' font-weight='bold' font-size='22' fill='%2322c55e'>S</text></svg>">
     <script src="/static/tailwind.js"></script>
     <style>
         .filter-section { border-bottom: 1px solid #e5e7eb; padding: 10px 0; }
@@ -309,7 +309,11 @@
                     <div class="p-4 bg-gray-50 border-t flex items-center justify-between">
                         <div class="flex gap-2">
                             {% if course.course_data.is_favorite %}
-                            <span title="В избранном">⭐</span>
+                            <span title="В избранном">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-5 h-5" fill="#f59e0b" stroke="#d97706" stroke-width="1">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/>
+                                </svg>
+                            </span>
                             {% endif %}
                             {% if course.course_data.with_certificate %}
                             <span title="Сертификат">📜</span>
