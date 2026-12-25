@@ -66,7 +66,7 @@ def _apply(**kwargs):
         q=None, is_paid=None, is_archived=None, is_favorite=None,
         is_purchased=None, with_certificate=None, language=None,
         unbought_paid=None, difficulty=None, high_progress=None,
-        draft_or_closed=None, passed_no_cert=None, awaiting_cert=None,
+        draft_or_closed=None, is_open=None, passed_no_cert=None, awaiting_cert=None,
         has_certificate=None, no_certificate=None, not_completed=None,
     )
     defaults.update(kwargs)
@@ -268,6 +268,39 @@ class TestDraftOrClosed:
         ]
         result = apply_filters(courses, **_apply(draft_or_closed=True))
         assert len(result) == 2
+
+
+# ------------------------------------------------------------
+# Открытые курсы
+# ------------------------------------------------------------
+class TestIsOpen:
+    def test_open_returns_only_public_and_enabled(self):
+        courses = [
+            _course(is_public=True, is_enabled=True),
+            _course(is_public=False, is_enabled=True),
+            _course(is_public=True, is_enabled=False),
+        ]
+        result = apply_filters(courses, **_apply(is_open=True))
+        assert len(result) == 1
+        cd = result[0]["course_data"]
+        assert cd["is_public"] is True
+        assert cd["is_enabled"] is True
+
+    def test_is_open_and_draft_or_closed_are_antagonists(self):
+        courses = [
+            _course(is_public=True, is_enabled=True),
+            _course(is_public=False, is_enabled=True),
+            _course(is_public=True, is_enabled=False),
+            _course(is_public=False, is_enabled=False),
+        ]
+        open_c = apply_filters(courses, **_apply(is_open=True))
+        closed_c = apply_filters(courses, **_apply(draft_or_closed=True))
+        # Открытые и закрытые не пересекаются
+        open_ids = {id(c) for c in open_c}
+        closed_ids = {id(c) for c in closed_c}
+        assert open_ids.isdisjoint(closed_ids)
+        # Вместе покрывают все курсы
+        assert len(open_c) + len(closed_c) == len(courses)
 
 
 # ------------------------------------------------------------

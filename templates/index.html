@@ -127,6 +127,7 @@
                         {{ filter_cb('passed_no_cert', 'true', 'Завершённые (100%)', params.passed_no_cert == True) }}
                         {{ filter_cb('not_completed', 'true', 'Не завершённые', params.not_completed == True) }}
                         {{ filter_cb('draft_or_closed', 'true', 'Черновики и закрытые', params.draft_or_closed == True) }}
+                        {{ filter_cb('is_open', 'true', 'Открытые', params.is_open == True) }}
                     </div>
 
                     <!-- Сложность -->

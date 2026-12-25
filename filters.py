@@ -50,6 +50,7 @@ def apply_filters(
     difficulty: Optional[str],
     high_progress: Optional[bool],
     draft_or_closed: Optional[bool],
+    is_open: Optional[bool],
     passed_no_cert: Optional[bool],
     awaiting_cert: Optional[bool],
     has_certificate: Optional[bool],
@@ -149,6 +150,14 @@ def apply_filters(
         filtered = [
             c for c in filtered
             if (c.get("progress") or {}).get("percent", 0) >= 100
+        ]
+
+    # Открытые: is_public=True И is_enabled=True (антагонист draft_or_closed).
+    if is_open:
+        filtered = [
+            c for c in filtered
+            if c.get("course_data", {}).get("is_public", True)
+            and c.get("course_data", {}).get("is_enabled", True)
         ]
 
     # Черновики (is_public=False) и/или закрытые (is_enabled=False).
