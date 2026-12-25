@@ -324,7 +324,7 @@ async def sync_courses(background_tasks: BackgroundTasks):
     # уже идёт, второй запуск не планируем вовсе.
     if not _try_acquire_sync():
         logger.info("Sync already running, request ignored")
-        return RedirectResponse(url="/?message=Sync+already+running")
+        return RedirectResponse(url="/?message=Sync+already+running", status_code=303)
 
     def run_sync() -> None:
         logger.info("Starting sync...")
@@ -342,7 +342,7 @@ async def sync_courses(background_tasks: BackgroundTasks):
             _release_sync()
 
     background_tasks.add_task(run_sync)
-    return RedirectResponse(url="/?message=Sync+started+in+background")
+    return RedirectResponse(url="/?message=Sync+started+in+background", status_code=303)
 
 
 @app.post("/receipts/{course_id}/upload")
@@ -370,7 +370,7 @@ async def download_receipt(course_id: int):
     """Возвращает PDF-чек для скачивания."""
     receipt_path = RECEIPTS_DIR / f"{course_id}.pdf"
     if not receipt_path.exists():
-        return RedirectResponse(url="/?message=Receipt+not+found")
+        return RedirectResponse(url="/?message=Receipt+not+found", status_code=303)
     return FileResponse(
         path=str(receipt_path),
         media_type="application/pdf",
