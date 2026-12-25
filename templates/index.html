@@ -130,6 +130,7 @@
                         {{ filter_cb('is_open', 'true', 'Открытые', params.is_open == True) }}
                         {{ filter_cb('personally_done', 'true', '✓ Done', params.personally_done == True) }}
                         {{ filter_cb('personally_not_done', 'true', '✗ Not Done', params.personally_not_done == True) }}
+                        {{ filter_cb('no_quizzes_no_challenges', 'true', '0 тестов и 0 задач', params.no_quizzes_no_challenges == True) }}
                     </div>
 
                     <!-- Сложность -->

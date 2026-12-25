@@ -28,6 +28,8 @@ def _course(
     score=0.0,
     cost=0.0,
     is_passed=False,
+    quizzes_count=10,
+    challenges_count=5,
 ):
     return {
         "title": title,
@@ -48,8 +50,8 @@ def _course(
             "difficulty": difficulty,
             "readiness": 0.5,
             "learners_count": 100,
-            "quizzes_count": 10,
-            "challenges_count": 5,
+            "quizzes_count": quizzes_count,
+            "challenges_count": challenges_count,
         },
         "progress": {
             "percent": percent,
@@ -68,7 +70,8 @@ def _apply(**kwargs):
         unbought_paid=None, difficulty=None, high_progress=None,
         draft_or_closed=None, is_open=None, passed_no_cert=None, awaiting_cert=None,
         has_certificate=None, no_certificate=None, not_completed=None,
-        personally_done=None, personally_not_done=None, completions=set(),
+        personally_done=None, personally_not_done=None,
+        no_quizzes_no_challenges=None, completions=set(),
     )
     defaults.update(kwargs)
     return defaults
@@ -381,4 +384,46 @@ class TestPersonallyDone:
     def test_empty_completions_none_done(self):
         courses = self._with_ids()
         result = apply_filters(courses, **_apply(personally_done=True, completions=set()))
+        assert result == []
+
+
+# ------------------------------------------------------------
+# Фильтр: 0 тестов и 0 задач
+# ------------------------------------------------------------
+class TestNoQuizzesNoChallenges:
+    def test_shows_only_zero_zero(self):
+        """Фильтр оставляет только курсы с quizzes=0 и challenges=0."""
+        courses = [
+            _course(title="Both zero", quizzes_count=0, challenges_count=0),
+            _course(title="Has quizzes", quizzes_count=5, challenges_count=0),
+            _course(title="Has challenges", quizzes_count=0, challenges_count=3),
+            _course(title="Has both", quizzes_count=5, challenges_count=3),
+        ]
+        result = apply_filters(courses, **_apply(no_quizzes_no_challenges=True))
+        assert len(result) == 1
+        assert result[0]["title"] == "Both zero"
+
+    def test_none_value_treated_as_zero(self):
+        """None в quizzes_count / challenges_count считается нулём."""
+        courses = [
+            _course(title="None+None", quizzes_count=None, challenges_count=None),
+            _course(title="Zero+Zero", quizzes_count=0, challenges_count=0),
+            _course(title="Has quizzes", quizzes_count=1, challenges_count=0),
+        ]
+        result = apply_filters(courses, **_apply(no_quizzes_no_challenges=True))
+        assert len(result) == 2
+        titles = {c["title"] for c in result}
+        assert titles == {"None+None", "Zero+Zero"}
+
+    def test_no_filter_returns_all(self):
+        """Без фильтра возвращаются все курсы."""
+        courses = [
+            _course(quizzes_count=0, challenges_count=0),
+            _course(quizzes_count=5, challenges_count=3),
+        ]
+        result = apply_filters(courses, **_apply())
+        assert len(result) == 2
+
+    def test_empty_list(self):
+        result = apply_filters([], **_apply(no_quizzes_no_challenges=True))
         assert result == []

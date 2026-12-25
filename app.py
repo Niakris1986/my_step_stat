@@ -249,6 +249,7 @@ async def index(
     not_completed: Optional[str] = None,
     personally_done: Optional[str] = None,
     personally_not_done: Optional[str] = None,
+    no_quizzes_no_challenges: Optional[str] = None,
 ):
     all_courses = load_courses()
     completions_set = load_completions()
@@ -274,6 +275,7 @@ async def index(
         "not_completed": to_bool(not_completed),
         "personally_done": to_bool(personally_done),
         "personally_not_done": to_bool(personally_not_done),
+        "no_quizzes_no_challenges": to_bool(no_quizzes_no_challenges),
         "q": q,
     }
 
@@ -298,6 +300,7 @@ async def index(
         not_completed=params["not_completed"],
         personally_done=params["personally_done"],
         personally_not_done=params["personally_not_done"],
+        no_quizzes_no_challenges=params["no_quizzes_no_challenges"],
         completions=completions_set,
     )
 
